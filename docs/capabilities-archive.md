@@ -722,3 +722,35 @@ Baseline delta (2.6.3 → 2.7.0), reviewed 2026-11-20:
   managed-account/DeepSeek acceptance remain open. A usage-repo request-count
   gap caused by relying on absent `llm.request` rows is a pre-existing separate
   follow-up, not a 2.7.0 regression.
+
+
+Baseline delta (2.7.0 → 2.9.0), reviewed 2026-12-05:
+
+- Target: annotated `@moonshot-ai/kimi-code@2.9.0`, tag object
+  `f85aaa96590cb85ab027ee976154df6b95fbe9c2`, peeled commit
+  `914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58` (published 2026-12-03 12:15 UTC).
+  The range is non-linear: merge-base `08997afe2b49b67f790cecb7c2c6a8fab86c40af`,
+  396 target-side commits and 7 previous-only commits. The endpoint diff has
+  3,328 changed files (+322,824/−86,027), covering 2.8.0, 2.8.1 and 2.9.0.
+  [Full review](upstream-2.9.0-review.md).
+- `status-line-command.ts` remains blob `01c4efcafca0`: the 10-field payload,
+  first-line rule, capture cap and 300ms runner are unchanged. The footer adds
+  worktree and detached-HEAD presentation without adding environment or
+  worktree fields to the payload, so the HUD retains its documented degradation.
+- The manifest grows 67 → 68 with `tools.settled`. Additive environment,
+  compaction-error and turn attribution fields are covered by
+  `wire-events-2.9.0.jsonl`; tool content, paths and model attribution cannot
+  change HUD metrics, persisted state or rendering.
+- Fullscreen becomes the stable default, `/reload-tui` switches modes in place,
+  and `wheel_scroll_lines` is preserved by install/uninstall and SessionStart.
+  `/lab` is primary while `/experiments` and `/experimental` remain aliases;
+  `[experimental.cli]` replaces the legacy flat shape through upstream's
+  migration-compatible parser.
+- Gemini cancellation preserves usage and output includes thoughts tokens.
+  `/workspace` switches billing-scoped tokens, which the existing
+  credential-content context tag turns into a conservative quota-cache miss.
+- The projects registry remains schema-v2 `projects.json`, moved to
+  `fileProjectPersistence.ts`; session directories remain project-bucketed.
+  The usage request-count P1 and projects.json label/parent P2 remain open.
+  No real 2.9.0 TUI, remote, managed-account/DeepSeek or KI-20 acceptance is
+  claimed by this source/fixture baseline.

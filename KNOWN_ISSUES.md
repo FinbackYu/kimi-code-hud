@@ -1,8 +1,8 @@
 # Known issues
 
-- Last verified: 2026-11-20
+- Last verified: 2026-12-05
 - HUD behavior baseline: `v0.9.5` (`0649106`)
-- Kimi Code baseline: `2.7.0` (`a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1`)
+- Kimi Code baseline: `2.9.0` (`914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58`)
 
 This file tracks open footer parity problems, information boundaries, and
 resolved compatibility or security constraints worth keeping as regression
@@ -101,8 +101,13 @@ or the current local primary directory after a primary swap. The HUD already use
 that payload cwd for its project name and Git cache key, so it follows the same
 selection without another local inference layer. The payload still has only 10
 fields and no environment marker; this source refinement does not remove the
-identical-local-path collision above. The payload and footer are byte-identical
-in 2.7.0, so this boundary is unchanged at the current baseline.
+identical-local-path collision above.
+
+In 2.9.0 the built-in footer adds a worktree label and displays `detached` for an
+empty branch, while `statusLinePayload()` converts that empty branch to `null`.
+The payload still exposes no worktree or environment marker. The HUD therefore
+keeps its shortened basename and shows no branch for a detached HEAD instead of
+inventing metadata. Project/worktree grouping does not change this ambiguity.
 
 The dirty probe itself is now bounded by a cross-process 15-second, 64-cwd
 cache and runs with `GIT_OPTIONAL_LOCKS=0`; this closes the per-frame scan/lock-contention
@@ -184,7 +189,7 @@ Affected upstream slot: `model` / status-line payload
 The built-in footer renders the host's in-memory session state
 (`state.thinkingEffort`), so it always shows the current runtime effort. The
 custom status line has no such field: `StatusLinePayload` (10 fields,
-unchanged through 2.7.0) carries no thinking-effort entry.
+unchanged through 2.9.0) carries no thinking-effort entry.
 
 In-session switches: the original finding, verified against 0.34.0 wires, was
 that a switch emits no local event the HUD could read. That is no longer true:
@@ -296,26 +301,27 @@ leave no marker. See [KI-20](#ki-20-git-status-probe-still-runs-repository-confi
 The replacement uses `--no-ext-diff` / `--no-textconv` only with its cached
 diff call; `git status` itself rejects those options.
 
-## KI-8: Experimental fullscreen mode lacks a live HUD verification
+## KI-8: Fullscreen mode lacks current-version live HUD verification
 
 Status: partially verified (Windows row recorded 2026-09-18)
 
-Affected area: Kimi Code fullscreen TUI (first reviewed at 0.36.0–0.38.0; 2.1.0 promoted it to the persistent `tui_mode` preference)
+Affected area: Kimi Code fullscreen TUI (first reviewed at 0.36.0–0.38.0; 2.1.0 promoted it to the persistent `tui_mode` preference; 2.9.0 made it the stable default)
 
-Entry procedure at the 2.7.0 baseline: set `tui_mode = "fullscreen"` in
-`~/.kimi-code/tui.toml`, or pick the fullscreen layout in `/settings`; both
-take effect after restarting Kimi Code. `KIMI_CODE_TUI_FULL_SCREEN` is again a
-per-process, highest-priority boolean override (`1/true/yes/on` and
-`0/false/no/off`), not a one-time migration, and never writes the preference.
-With no explicit `tui_mode`, a true `KIMI_CODE_EXPERIMENTAL_FLAG` defaults to
-fullscreen. Fullscreen falls back to regular for tmux control mode, Termux and
-`TERM=dumb`; an explicit environment override wins over that fallback.
+Entry procedure at the 2.9.0 baseline: with no explicit `tui_mode`, Kimi Code
+starts fullscreen; choose Regular in `/settings` or set `tui_mode = "regular"`
+to keep terminal scrollback. `/settings`, `/reload` and `/reload-tui` can switch
+modes without restarting. `KIMI_CODE_TUI_FULL_SCREEN` remains a per-process,
+highest-priority boolean override (`1/true/yes/on` and `0/false/no/off`). The
+master experimental flag no longer selects fullscreen. Fullscreen falls back to
+regular for tmux control mode, Termux and `TERM=dumb`; an explicit environment
+override wins over that fallback.
 
-An unset mode is rendered as the commented `# tui_mode = "regular"` guide, so
-saving another setting no longer persists an explicit regular choice. The HUD's
-install and SessionStart paths change only `[status_line]`; 2.6.1 fixtures prove
-that this comment, `[transcript]`, `copy_on_select` and existing `items` survive
-install/uninstall and hook repair byte-for-byte.
+An unset mode is rendered as the commented `# tui_mode = "fullscreen"` guide,
+with `wheel_scroll_lines = "auto"` as the new fullscreen scrolling default. The
+HUD's install and SessionStart paths change only `[status_line]`; 2.9.0 fixtures
+prove the new comment/key plus `[transcript]`, `copy_on_select`,
+`follow_up_behavior` and existing `items` survive install/uninstall and hook
+repair byte-for-byte, alongside the older 2.7.0 fixture.
 
 Static release review through 0.38.0 confirms that fullscreen mode does not
 change the 10-field status-line payload, the first-stdout-line contract, the 300ms host
@@ -360,8 +366,8 @@ does not establish 2.1.0 fullscreen behavior.
 (transcript-only; `status-line-command.ts` and `footer.ts` are byte-identical
 across the 2.1.0 → 2.2.0 range, see
 [docs/upstream-2.2.0-review.md](docs/upstream-2.2.0-review.md)). The entry
-procedure above is the current one. No live fullscreen frame is recorded for
-2.1.0, 2.1.1 or 2.2.0, so the Windows row still describes 2.0.0 only.
+procedure is superseded by the 2.9.0 semantics above. No live fullscreen frame
+is recorded for 2.1.0, 2.1.1 or 2.2.0, so the Windows row still describes 2.0.0 only.
 
 2.3.1 review: `status-line-command.ts` is byte-identical at both endpoints
 (blob `6482a4ac7c`), and `footer.ts` changed only in Git-cache lifecycle —
@@ -397,6 +403,12 @@ experimental-default launch, terminal fallback or an explicit env=0 override.
 presentation without altering the fullscreen entry procedure or footer
 ownership boundary. No real 2.7.0 fullscreen/default/fallback frame was exercised.
 
+2.9.0 review: fullscreen is stable and the default, with in-place mode reloads
+and `wheel_scroll_lines`; the payload builder remains byte-identical. The
+official footer adds transient-spinner and worktree rendering while custom
+line 1 and host line 2 retain their ownership. No real 2.9.0 default, fallback,
+resize, reload or failure frame was exercised.
+
 Still open: resize behavior, `/reload-tui`, and failure-frame fallback are
 not yet exercised. The classic conhost window could not be produced on this
 host (every console delegates to Windows Terminal, including elevated
@@ -407,7 +419,7 @@ Acceptance criteria:
 
 - launch Kimi Code with fullscreen `tui_mode` in a real PTY (the 0.38.0
   env-gated wording is obsolete); ✅ 2026-09-18 via the then-current switch (host 2.0.0, WT 1.24, Win11)
-- on 2.7.0, exercise experimental-default fullscreen, tmux -CC / Termux /
+- on 2.9.0, exercise stable-default fullscreen, tmux -CC / Termux /
   `TERM=dumb` fallback, and `KIMI_CODE_TUI_FULL_SCREEN=0`; source-reviewed, live acceptance open
 - verify line 1 refresh, line 2 context ownership, resize, reload, and fallback; — line 1 refresh ✅, line 2 ownership ✅; resize/reload/fallback still open
 - record the terminal/OS matrix without weakening the 220ms HUD budget. — Windows row recorded ✅; macOS/Linux rows pending
@@ -841,7 +853,7 @@ countdowns, freshness and expiry. No real credentials or user data were used.
 
 ## KI-20: Git status probe still runs repository-configured clean filters
 
-Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.7.0)
+Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.9.0)
 
 Affected area: Git dirty probe / untrusted workspace execution
 
@@ -890,7 +902,7 @@ Acceptance criteria:
 - [x] isolated regression fails if either filter runs;
 - [x] bounded, silent fallback and a shared 150ms probe budget;
 - [x] keep branch/dirty output while the probe uses index metadata only;
-- [ ] trigger the relevant paths in a real current-host session (2.7.0 remains unrecorded) and record the result.
+- [ ] trigger the relevant paths in a real current-host session (2.9.0 remains unrecorded) and record the result.
 
 ## KI-21: Provider balance does not resolve `api_key_env`
 
@@ -981,7 +993,7 @@ and their segment hides instead of showing a guessed number:
   request, which spends tokens and still never returns a balance.
 - **zenmux** — its quota endpoint accepts only a management key, which is a
   different credential from the inference key and cannot serve inference.
-- **Amazon Bedrock** — 2.7.0 uses an AWS bearer token or the ambient AWS
+- **Amazon Bedrock** — 2.9.0 uses an AWS bearer token or the ambient AWS
   credential chain, not a provider inference key with a documented usage/balance
   JSON endpoint. No compatible adapter is added by association; the segment
   stays hidden until an endpoint satisfies the same credential and host rules.

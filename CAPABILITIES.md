@@ -1,22 +1,20 @@
 # HUD capabilities
 
-- Last verified: 2026-11-20
+- Last verified: 2026-12-05
 - HUD behavior baseline: `v0.9.5` (`0649106`)
-- Kimi Code baseline: `2.7.0` (`a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1`)
-- Release status (2026-11-20): 2.7.0 is the audited source/fixture and
-  released-host acceptance baseline. The 2.6.3 → 2.7.0 range is non-linear:
-  72 commits / 4,582 changed files (+433,863/−68,160), with 44 previous-only
-  commits around merge-base `aa839f05`. The 10-field status-line payload and
-  300ms runner are unchanged; the 67-type manifest adds prediction request and
-  usage scopes without adding a record type. Prediction side requests no longer
-  advance activity or replace primary model/thinking, while their real usage
-  remains in Session Cost. TTFT starts at `generate` entry and stream duration
-  ends at `decoder.end()`; three normal turns and two prediction records from a
-  real 2.7.0 synthetic session are covered, with the 250ms / 1000 t/s thresholds
-  unchanged (see [docs/upstream-2.7.0-review.md](docs/upstream-2.7.0-review.md)).
-  KI-20's real host acceptance, KI-8's current-version live fullscreen matrix,
-  a real remote environment, and a real managed-account / DeepSeek smoke remain
-  unverified.
+- Kimi Code baseline: `2.9.0` (`914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58`)
+- Release status (2026-12-05): 2.9.0 is the audited source/fixture baseline,
+  covering 2.8.0, 2.8.1 and 2.9.0. The 2.7.0 → 2.9.0 range is non-linear:
+  396 commits / 3,328 changed files (+322,824/−86,027), with 7 previous-only
+  commits around merge-base `08997afe`. The 10-field status-line payload and
+  300ms runner are byte-identical. The manifest grows 67 → 68 with
+  `tools.settled`; its tool content and the new turn/compaction/worktree fields
+  leave HUD state and rendering unchanged. Fullscreen is now the stable default,
+  while the footer adds worktree presentation without adding a payload marker
+  (see [docs/upstream-2.9.0-review.md](docs/upstream-2.9.0-review.md)). No real
+  2.9.0 TUI session was captured. KI-20's real host acceptance, KI-8's
+  current-version live fullscreen matrix, a real remote environment, and a real
+  managed-account / DeepSeek smoke remain unverified.
 
 This is the canonical inventory of footer coverage, readable data, and
 information that the HUD can already derive but does not currently render.
@@ -26,16 +24,16 @@ Open parity gaps and their acceptance criteria live in
 Upstream references are pinned to the audited commit so a later `main` change
 cannot silently change the baseline:
 
-- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1/apps/kimi-code/src/tui/components/chrome/footer.ts)
-- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1/apps/kimi-code/src/tui/utils/status-line-command.ts)
-- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1/apps/kimi-code/src/utils/git/git-status.ts)
-- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1/packages/agent-core-v2/docs/wire-manifest.d.ts) — 67 types in the released 2.7.0 manifest
-- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/a5e355e2718a2ebf70d8229fa5a05fe35d5f98a1/apps/kimi-code/src/tui/commands/registry.ts)
+- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/components/chrome/footer.ts)
+- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/utils/status-line-command.ts)
+- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/utils/git/git-status.ts)
+- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/packages/agent-core-v2/docs/wire-manifest.d.ts) — 68 types in the released 2.9.0 manifest
+- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/commands/registry.ts)
 
-Per-release baseline audit history (0.32.0 → 2.7.0, including the #3970
+Per-release baseline audit history (0.32.0 → 2.9.0, including the #3970
 prep) lives in
 [docs/capabilities-archive.md](docs/capabilities-archive.md). The sections
-below describe the current contract against the pinned 2.7.0 baseline; new
+below describe the current contract against the pinned 2.9.0 baseline; new
 release audits are appended to the archive instead of growing this file.
 
 ## Footer coverage
@@ -45,7 +43,7 @@ an intentional presentation choice; **degraded** loses useful upstream detail;
 **missing** is an open parity gap; **host-owned** remains on footer line 2 and
 does not need to be redrawn by the command.
 
-| Official line-1 slot or state | Upstream 2.7.0 | HUD reviewed branch | Status |
+| Official line-1 slot or state | Upstream 2.9.0 | HUD reviewed branch | Status |
 |---|---|---|---|
 | permission mode | `manual` has no badge; official naming "Always Ask" / "Ask When Needed" / "Never Ask"; `auto` / `yolo` use the warning color; Never Ask still waits for Plan-mode plan review | Reads `permissionMode`; always shows a badge with the official labels by default (`short` opt-out), paints `[Never Ask]` red and `[Always Ask]` faded blue | covered, presentation variant |
 | plan mode | `plan` in the mode slot; only the user can enter Plan mode, and every plan waits for review | Reads `planMode` | covered, presentation variant |
@@ -56,14 +54,14 @@ does not need to be redrawn by the command.
 | background Shell | `[N task(s) running]` for running `process` / `bash-*` tasks | Reduces main-wire `task.started` / `task.terminated` and reconciles `tasks/<taskId>.json` sidecars; renders the same badge between model and cwd | covered — [KI-1](KNOWN_ISSUES.md#ki-1-background-task-badges-are-absent) closed |
 | background Agent | `[N agent(s) running]` for running `agent` tasks | Same reducer; `agent` kind is counted and badged separately; a lost-then-resumed agent counts while its own wire stays fresh — [KI-15](KNOWN_ISSUES.md#ki-15-a-resumed-background-agent-was-invisible-to-the-task-badges) | covered — [KI-1](KNOWN_ISSUES.md#ki-1-background-task-badges-are-absent) closed |
 | environment | remote environment id, connection state and first error line; local renders nothing | No status-line field exposes it; the HUD does not currently reduce `environment.set_binding` or draw an environment badge | missing / readable-but-unrendered |
-| cwd | home-aware path shortened to at most three segments; `sessionWorkDir` selects a remote binding's cwd or the current local primary directory | Normal shows only `basename(cwd)`; compact omits cwd | intentional degradation |
-| Git | branch, diff `+N/-N` or `±`, ahead/behind, and linked PR number from core's asynchronous Git service; remote sessions report the remote repository | Payload branch when the host has one, else the HUD's own cached HEAD read; dirty state is probed only when a local symbolic HEAD is verifiable — rendered as `git:(branch*)` | degraded — [KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer); issue #69's guard keeps a locally unverifiable remote cwd branch-only without invoking Git, while an identical local repository path can still be misattributed because the payload has no environment marker; HUD probe avoids filter-capable worktree conversion ([KI-20](KNOWN_ISSUES.md#ki-20-git-status-probe-still-runs-repository-configured-clean-filters)) |
+| cwd | home-aware path shortened to at most three segments, or a `worktree <name>[/subdir]` label; `sessionWorkDir` selects a remote binding's cwd or the current local primary directory | Normal shows only `basename(cwd)`; compact omits cwd; no worktree name is inferred because the payload has no worktree marker | intentional degradation |
+| Git | branch, diff `+N/-N` or `±`, ahead/behind, and linked PR number from core's asynchronous Git service; detached HEAD displays `detached`; remote sessions report the remote repository | Payload branch when the host has one, else the HUD's own cached symbolic HEAD read; an empty/detached payload branch renders no branch; dirty state is probed only when a local symbolic HEAD is verifiable — rendered as `git:(branch*)` | degraded — [KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer); issue #69's guard keeps a locally unverifiable remote cwd branch-only without invoking Git, while an identical local repository path can still be misattributed because the payload has no environment marker; HUD probe avoids filter-capable worktree conversion ([KI-20](KNOWN_ISSUES.md#ki-20-git-status-probe-still-runs-repository-configured-clean-filters)) |
 | rotating tips | width-aware, weighted 10-second rotation; fullscreen transcript grouping adds a group-summary tip | omitted | intentional omission |
 | tool-output shortcut | `ctrl+o expand` / `ctrl+o collapse` moves to line 2 when a custom command owns line 1; fullscreen transcript grouping suppresses the hint | host draws it subject to grouping, width and higher-priority hints | host-owned, preserved |
 | Context and transient hint | context percentage and exact current/max tokens; transient hint at left | still rendered by the host on line 2 | host-owned, preserved; the reported value follows `[token_counting]` strategy |
 
 The two task rows share one implementation area (`src/metrics-tasks.mjs`).
-Kimi Code 2.7.0 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
+Kimi Code 2.9.0 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
 the durable `task.started` / `task.terminated` Ops retain their schema and cover
 current hosts, while the bounded sidecar reader remains a legacy fallback.
 They are not inferred from `metrics.activeAgents`: that value includes the
@@ -74,7 +72,7 @@ main agent and means "recently generating or holding an LLM request", not
 
 The HUD is observational: once installed and enabled, it reacts to Kimi Code
 state and does not define its own slash commands. The slash commands below are
-built into Kimi Code 2.7.0. HUD installation, configuration, and lifecycle
+built into Kimi Code 2.9.0. HUD installation, configuration, and lifecycle
 commands are documented in [README.md](README.md#安装) and
 [README.en.md](README.en.md#install).
 
@@ -84,16 +82,16 @@ commands are documented in [README.md](README.md#安装) and
 | permission mode | use `/permission`, `/yolo` (alias `/yes`), or `/auto` — each opens the permission mode selector, with `/yolo` / `/auto` preselecting a mode (Enter confirms) | `[Always Ask]`, `[Ask When Needed]`, or `[Never Ask]` by default (`short` wording: `[manual]`, `[auto]`, `[yolo]`) | available |
 | plan mode | use `/plan`, `/plan on`, or `/plan off` | `[plan]` while plan mode is active | available |
 | swarm mode | use `/swarm`, `/swarm on`, `/swarm off`, or `/swarm <task>` | `[swarm]`; fleet speed appears when multiple agent wires contribute | available |
-| tower mode | start the Tower workflow with `/tower` | `[tower]`; a parked main is excluded and live workers retain fleet-style speed | available behind the upstream experimental flag |
+| tower mode | start the Tower workflow with `/tower`; manage the flag under `/lab` or `[experimental.cli]` | `[tower]`; a parked main is excluded and live workers retain fleet-style speed | available behind the upstream experimental flag; no longer enabled merely by the master Beta flag |
 | goal lifecycle | start with `/goal <objective>`; inspect or manage with `/goal status`, `/goal pause`, `/goal resume`, `/goal cancel`, or `/goal replace <objective>` | goal status as the badge word's color, turns, and optional turn budget | available |
 | model and thinking | use `/model`; set thinking effort with `/effort` or its `/thinking` alias | model display name and thinking-effort suffix | available |
 | TPS, TTFT, and generation time | run normal prompts; no separate command is required | live `gen` anchored at the latest user prompt; tower notification and goal-continuation turns never reset it, and 2.6.0+ `trigger: notify/continue` wins over a user-looking replay origin; dimmed settled total afterwards; TPS and TTFT after enough valid samples exist, with 2.7.0 TTFT measured from `generate` entry and stream duration ending at `decoder.end()` | available, automatic |
 | compaction | use `/compact [instruction]`, or allow automatic compaction | live and most recent compaction duration | available, automatic |
 | prompt-cache ratio | continue using the session normally; the first complete model-step usage record initializes it | rounded token-weighted `Cache N%` over the newest five main-agent model steps within the last 30 minutes, capped at 99%; fewer than five fresh steps still render, and the segment hides when none remain | available, automatic |
 | background tasks | start a background shell task or a detached subagent; no HUD action is required | `[N task(s) running]` and `[N agent(s) running]` between model and cwd | available, automatic |
-| Git and cwd | run Kimi Code inside a Git worktree; branch/dirty state changes as the worktree changes | shortened cwd, branch, and dirty `*`; the payload's branch wins when the host supplies one, and a detached HEAD or a non-repository shows no branch, as the host does | partial — [KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer) |
+| Git and cwd | run Kimi Code inside a Git worktree; branch/dirty state changes as the worktree changes; `/worktree` or `kimi -w` can select an isolated checkout | shortened cwd, branch, and dirty `*`; the payload's branch wins when the host supplies one, while a detached HEAD or a non-repository shows no branch; the official worktree name and `detached` label remain host-only | partial — [KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer) |
 | Context | no HUD action; Kimi Code owns footer line 2 | context percentage and exact current/max tokens remain on line 2 | available, host-owned; the value follows `[token_counting]` strategy |
-| Kimi subscription quota | use a managed Kimi model with a valid Kimi Code login; refresh is automatic | reported 5h, weekly, and mo usage percentage, bar, and reset countdown; mo kimi/code breakdown when both components are known | available, automatic; fresh figures render normally, figures past the 60s TTL dim (gaining an explicit `[stale]` marker once they are more than an hour old), and anything older than one week (or fetched for a different region/credential slot) renders nothing until a refresh of the current context succeeds |
+| Kimi subscription quota | use a managed Kimi model with a valid Kimi Code login; `/workspace` may switch personal/business billing scopes; refresh is automatic | reported 5h, weekly, and mo usage percentage, bar, and reset countdown; mo kimi/code breakdown when both components are known | available, automatic; fresh figures render normally, figures past the 60s TTL dim (gaining an explicit `[stale]` marker once they are more than an hour old), and anything older than one week (or fetched for a different region/credential slot/content, including a workspace-switch token rewrite) renders nothing until a refresh of the current context succeeds |
 | Provider API balance | configure a provider whose `base_url` points at that provider's official host with an API key: `api.deepseek.com`, `api.moonshot.ai` / `api.moonshot.cn`, `api.deepinfra.com`, `ai-gateway.kilo.ai` / `api.kilo.ai`, or `ai-gateway.vercel.sh` | `Label Balance $N.NN` (or the balance's own currency); DeepSeek pairs it with the independent local `Session Cost ≈¥N.NN`; stale text dims | available, automatic; each adapter reports the account's prepaid credit from its own fixed endpoint — Moonshot in arrears clamps to 0 because the contract carries no negative balance; the full host-and-path list is the README support matrix |
 | Subscription usage windows | configure a provider whose `base_url` points at that provider's official host with an API key: `opencode.ai`, `api.synthetic.new`, `llm.chutes.ai` / `api.chutes.ai` (or any single `<label>.chutes.ai` subdomain), `openrouter.ai` (`/api/v1`), or `api.cline.bot` | `Label 5h ▓ N% ~XhYm · 7d ▓ N% ~XdYh · mo N%` with the managed quota's gauge bars, used percentages and reset countdowns; labels come from each provider's real window lengths (1h / 4h / 5h / 1d / 7d / mo, plus OpenRouter's `life` cap label) | available, automatic; OpenRouter reports the key's spending cap rather than prepaid credit and its `/credits` route is a management-key-only surface this tool does not use; Chutes and ClinePass hide when no clean window resolves |
 | Hybrid provider usage | same host rule; the shape depends on the account or key: `zhipuai-coding-plan` (`open.bigmodel.cn`, `api.z.ai`), `minimax` (`api.minimax.io`, `api.minimax.cn`, `api.minimaxi.com`), `venice` (`api.venice.ai`), `ollama` (`ollama.com`, `www.ollama.com`, `api.ollama.com`), `command-code` (`api.commandcode.ai`) | usage windows when the account reports them, otherwise a currency balance; Zhipu's CN region falls back to `Zhipu Balance ¥N.NN` when the plan itself is unusable | available, automatic; the GLM quota service reports every error as HTTP 200 plus a body `code`, MiniMax's key prefix selects the surface (`sk-api-*` balance vs token-plan windows), Venice's DIEM accounts render a `1d` allowance window, and Ollama / Command Code prefer windows over their fallback balance |
@@ -159,9 +157,15 @@ stays at 67 record types but adds `llm.request.kind = "prediction"` and
 `usageScope = "prediction"` to its unions. `wire-events-2.7.0.jsonl` covers the
 released row shape, real timing samples and prediction usage; the separate
 `wire-events-prompt-prediction.jsonl` proves that a declared prediction request
-cannot change activity or primary model metadata. The physical schema stays
-append-only `{type, …payload, time}` lines, and every HUD reducer gates on exact
-known types, so unrelated records fold as no-ops; the raw-journal versus
+cannot change activity or primary model metadata. In 2.9.0 the manifest grows
+67 → 68 with durable `tools.settled`; `environment.set_binding` adds
+`originCwd`/`pendingBaseline`, `full_compaction.cancel` adds an optional error,
+and `turn.ended` adds `replyModel`, `modelSteps` and `continuation`. None feeds
+a new HUD projection. `wire-events-2.9.0.jsonl` proves those tool descriptions,
+schemas, paths, errors and model attribution payloads leave metrics, persisted
+state and rendering unchanged. The physical schema stays append-only
+`{type, …payload, time}` lines, and every HUD reducer gates on exact known
+types, so unrelated records fold as no-ops; the raw-journal versus
 active-chain boundary is tracked in
 [KI-18](KNOWN_ISSUES.md#ki-18-undo-branch-records-stay-in-the-wire-journal-hud-folds-the-raw-stream).
 
@@ -183,33 +187,33 @@ active-chain boundary is tracked in
 | `[models."<alias>".upgrade]` | per-alias registry migration metadata added in 2.3.1: `model`, `migration_markdown`, optional `retirement_at` (the config table is a nested subtable like `[models."<alias>".overrides]`) | not rendered | migration copy and retirement dates are host-registry content, not footer material; the HUD keeps reading only `provider`/`model`/`display_name`/capability/effort keys from the same table, and a sibling `.upgrade` subtable does not truncate them |
 | upstream tip table | tip text, priority, solo/pair behavior | unused | it can be copied only with an explicit sync/drift strategy; it is not present in payload or wire data |
 
-## 2.7.0 prediction and timing
+## 2.9.0 tool settlement, worktrees and usage
 
-- Upstream #4754's `llm.request.kind = "prediction"` is a side-channel request,
-  not a conversational turn: it does not advance `lastRequestAt`, create a false
-  active window, replace model/thinking, or reset the previous model's speed
-  samples. Its real `usageScope = "prediction"` record remains in the all-agent
-  Session Cost ledger because the provider did perform that model call. A real
-  2.7.0 synthetic TUI session produced ghost text, accepted it with Tab and
-  persisted two prediction usage records; the primary model and effort stayed
-  `kimi-code/k3.1-pro` / `high`. The declared request kind is covered separately
-  by a synthetic counterexample because this release's direct operations did not
-  emit `llm.request` in the captured normal or prediction wires.
-- Upstream #4820 moves TTFT/request-build timing to `generate` entry and ends
-  stream duration at `decoder.end()`, while keeping the `step.end` field names.
-  The HUD continues to read `llmFirstTokenLatencyMs` and
-  `llmStreamDurationMs` without compensating arithmetic. Three real normal steps
-  measured TTFT 3238/1905/1986ms and streams 8313/6612/6786ms for 416/388/394
-  output tokens; all are valid under the unchanged 250ms minimum-stream and
-  1000 t/s plausibility thresholds. `wire-events-2.7.0.jsonl` retains those
-  numbers with normalized timestamps and model identifiers.
-- Upstream #4840's explicit effort binding is covered by a `profile.bind`
-  counterexample: later tool-selection refreshes and repeated `off` bindings do
-  not replace the HUD's explicit `off` value or persist tool content.
+- Durable `tools.settled` carries complete tool descriptions and parameters so
+  the host can restore deferred tools. The HUD does not need those definitions:
+  its reducers already gate on exact record types, and the new fixture proves
+  tool content cannot create activity, model metadata, badges or rendered text.
+- `turn.ended.replyModel` / `modelSteps` describe the reply's model and each
+  step/subagent model, while `continuation` distinguishes turn/background/none.
+  The HUD continues to use only the turn's timestamp to settle generation; it
+  does not replace the primary model or infer request counts from those fields.
+- Fullscreen is the stable default with regular-mode fallbacks for tmux control
+  mode, Termux and `TERM=dumb`. `/reload-tui` can switch modes in place. The
+  official footer can display a worktree name and `detached`; the payload still
+  has only the original 10 fields, so the HUD keeps its documented basename and
+  no-detached-branch degradation instead of inferring new metadata.
+- Gemini cancellation now closes the connection and preserves usage, and
+  `thoughtsTokenCount` is included in output. The HUD and usage both consume
+  the resulting four-counter `usage.record` as reported, without adding a
+  separate reasoning component or double-counting `step.end` usage.
+- `wheel_scroll_lines` and `[experimental.cli]` are host settings preserved by
+  the HUD's TOML lifecycle. `/lab` is primary with `/experiments` and
+  `/experimental` retained as aliases. Personal/business `/workspace` switching
+  rewrites credentials; the HUD's existing credential-content context tag hides
+  the previous scope's cached quota until the current token refreshes it.
 
-The released-source comparison, old-implementation failures, real-host
-acceptance and remaining boundaries live in
-[docs/upstream-2.7.0-review.md](docs/upstream-2.7.0-review.md).
+The released-source comparison, counterexamples and remaining boundaries live
+in [docs/upstream-2.9.0-review.md](docs/upstream-2.9.0-review.md).
 
 ## Token meanings
 

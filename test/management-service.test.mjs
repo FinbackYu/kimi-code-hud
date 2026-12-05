@@ -215,3 +215,53 @@ test('a 2.7.0 tui.toml keeps follow-up, commented defaults and transcript settin
   uninstallHud(options);
   assert.equal(fs.readFileSync(paths.tuiTomlPath, 'utf8'), original);
 });
+
+
+test('a 2.9.0 tui.toml keeps fullscreen, wheel, follow-up and transcript settings through install and uninstall', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kimi-hud-management-'));
+  const paths = {
+    configPath: path.join(root, 'hud', 'config.json'),
+    tuiTomlPath: path.join(root, 'kimi', 'tui.toml'),
+    configTomlPath: path.join(root, 'kimi', 'config.toml'),
+  };
+  fs.mkdirSync(path.dirname(paths.tuiTomlPath), { recursive: true });
+  const original = [
+    'theme = "auto"',
+    '# tui_mode = "fullscreen" # "fullscreen" | "regular"',
+    'copy_on_select = true # fullscreen only: false copies only when you press Ctrl-C',
+    '# wheel_scroll_lines = "auto" # fullscreen only: "auto" or lines per wheel event (e.g. 1, 2, 3, 5, 10)',
+    'follow_up_behavior = "steer"',
+    '',
+    '[transcript]',
+    'tool_call_density = "compact" # "compact" | "balanced" | "detailed"',
+    'thinking = "grouped" # "grouped" | "ungrouped"',
+    '',
+    '[status_line]',
+    'items = ["model", "cwd"]',
+    '',
+  ].join('\n');
+  fs.writeFileSync(paths.tuiTomlPath, original);
+  const options = {
+    paths,
+    scriptPath: '/tmp/Kimi HUD/bin/kimi-hud.mjs',
+    hookScriptPath: '/tmp/Kimi HUD/hooks/sync-status-line.mjs',
+    stdout: { write() { return true; } },
+  };
+
+  installHud(options);
+  const installed = fs.readFileSync(paths.tuiTomlPath, 'utf8');
+  assert.equal(
+    inspectStatusLineCommand(installed).value,
+    nodeCommand('/tmp/Kimi HUD/bin/kimi-hud.mjs'),
+  );
+  assert.ok(installed.includes('# tui_mode = "fullscreen"'));
+  assert.ok(installed.includes('# wheel_scroll_lines = "auto"'));
+  assert.ok(installed.includes('follow_up_behavior = "steer"'));
+  assert.ok(installed.includes('[transcript]\ntool_call_density = "compact"'));
+
+  installHud(options);
+  assert.equal(fs.readFileSync(paths.tuiTomlPath, 'utf8'), installed);
+
+  uninstallHud(options);
+  assert.equal(fs.readFileSync(paths.tuiTomlPath, 'utf8'), original);
+});

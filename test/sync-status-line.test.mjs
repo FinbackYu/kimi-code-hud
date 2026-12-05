@@ -211,3 +211,34 @@ test('exits 0 even when tui.toml is unreadable', () => {
   fs.mkdirSync(path.join(home, 'tui.toml')); // a directory where a file is expected
   runHook({ KIMI_CODE_HOME: home, KIMI_PLUGIN_ROOT: pluginRoot });
 });
+
+
+test('preserves 2.9.0 fullscreen, wheel, follow-up and transcript settings and the commented default', () => {
+  const { home, pluginRoot, toml } = setup();
+  const original = [
+    'theme = "auto"',
+    '# tui_mode = "fullscreen" # "fullscreen" | "regular"',
+    'copy_on_select = true',
+    '# wheel_scroll_lines = "auto" # fullscreen only: "auto" or lines per wheel event (e.g. 1, 2, 3, 5, 10)',
+    'follow_up_behavior = "steer"',
+    '',
+    '[transcript]',
+    'tool_call_density = "compact"',
+    'thinking = "grouped"',
+    '',
+    '[status_line]',
+    'items = ["model", "cwd"]',
+    '',
+  ].join('\n');
+  fs.writeFileSync(toml, original);
+  const env = { KIMI_CODE_HOME: home, KIMI_PLUGIN_ROOT: pluginRoot };
+
+  runHook(env);
+  const out = fs.readFileSync(toml, 'utf8');
+  const commandLine = expectedStatusLine(pluginRoot);
+  assert.equal(out, original.replace('[status_line]\n', `[status_line]\n${commandLine}\n`));
+  assert.equal(out.replace(`${commandLine}\n`, ''), original);
+
+  runHook(env);
+  assert.equal(fs.readFileSync(toml, 'utf8'), out);
+});

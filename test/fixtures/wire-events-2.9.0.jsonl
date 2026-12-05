@@ -1,0 +1,13 @@
+{"type":"config.update","modelAlias":"kimi-code/k3","thinkingEffort":"high","time":1785456000000}
+{"type":"turn.prompt","origin":{"kind":"user"},"time":1785456001000}
+{"type":"llm.request","kind":"loop","time":1785456002000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":20,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":900,"llmStreamDurationMs":1000},"time":1785456003000}
+{"type":"llm.request","kind":"loop","time":1785456004000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":30,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":800,"llmStreamDurationMs":1000},"time":1785456005000}
+{"type":"llm.request","kind":"loop","time":1785456006000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":40,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":700,"llmStreamDurationMs":1000},"time":1785456007000}
+{"type":"llm.request","kind":"loop","time":1785456008000}
+{"type":"tools.settled","agentId":"main","tools":[{"name":"ExampleTool","description":"MUST_NOT_RENDER_290_TOOL","parameters":{"type":"object","properties":{"marker":{"const":"MUST_NOT_RENDER_290_SCHEMA"}}},"deferred":true}],"time":1785456008100}
+{"type":"environment.set_binding","agentId":"main","environmentId":"local","cwd":"/workspace/worktree-example","originCwd":"/workspace/origin-example","pendingBaseline":{"cwd":"/workspace/origin-example","checkoutRoot":"/workspace/origin-example","projectAgentsMd":[]},"time":1785456008200}
+{"type":"full_compaction.cancel","agentId":"main","error":{"code":"internal","message":"MUST_NOT_RENDER_290_COMPACTION","retryable":false},"time":1785456008300}
+{"type":"turn.ended","agentId":"main","turnId":1,"reason":"completed","durationMs":1200,"continuation":"background","replyModel":{"provider":"example","model":"MUST_NOT_RENDER_290_REPLY_MODEL"},"modelSteps":[{"step":0,"role":"step","model":"MUST_NOT_RENDER_290_STEP_MODEL","provider":"example","isKfc":false,"requestId":"MUST_NOT_RENDER_290_REQUEST_ID"}],"time":1785456008400}

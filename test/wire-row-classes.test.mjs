@@ -745,6 +745,66 @@ const SCENARIOS = [
       assert.ok(rendered.every((line) => !line.includes('[swarm]')));
     },
   },
+  {
+    label: '2.9.0 tool settlement and turn attribution',
+    fixture: 'wire-events-2.9.0.jsonl',
+    fixtureTitle: 'fixture covers the 2.9.0 manifest delta and additive turn/compaction fields',
+    fold: 'equivalence',
+    foldRows: 'all',
+    foldTitle: 'processWireChunk ignores 2.9.0 tool content and additive attribution fields',
+    baselineTitle: '2.9.0 additions preserve metrics, persisted state and render parity',
+    rowsUnder(wireText) {
+      return wireText.split('\n').filter(
+        (line) => line && /"type":"(?:tools\.settled|environment\.set_binding|full_compaction\.cancel|turn\.ended)"/.test(line),
+      );
+    },
+    baseline(wireText) {
+      return wireText
+        .split('\n')
+        .filter((line) => line && !/"type":"tools\.settled"/.test(line))
+        .map((line) => {
+          if (!line) return line;
+          const row = JSON.parse(line);
+          if (row.type === 'environment.set_binding') {
+            const { originCwd, pendingBaseline, ...rest } = row;
+            return JSON.stringify(rest);
+          }
+          if (row.type === 'full_compaction.cancel') {
+            const { error, ...rest } = row;
+            return JSON.stringify(rest);
+          }
+          if (row.type === 'turn.ended') {
+            const { replyModel, modelSteps, continuation, ...rest } = row;
+            return JSON.stringify(rest);
+          }
+          return line;
+        })
+        .join('\n') + '\n';
+    },
+    fixtureChecks(wireText, baselineText) {
+      const rows = this.rowsUnder(wireText).map((line) => JSON.parse(line));
+      assert.deepEqual(rows.map((row) => row.type), [
+        'tools.settled',
+        'environment.set_binding',
+        'full_compaction.cancel',
+        'turn.ended',
+      ]);
+      assert.equal(rows[0].tools[0].description, 'MUST_NOT_RENDER_290_TOOL');
+      assert.equal(rows[1].originCwd, '/workspace/origin-example');
+      assert.equal(rows[2].error.message, 'MUST_NOT_RENDER_290_COMPACTION');
+      assert.equal(rows[3].continuation, 'background');
+      assert.equal(rows[3].modelSteps[0].role, 'step');
+      assert.ok(baselineText.startsWith(REFERENCE));
+      assert.doesNotMatch(baselineText, /tools\.settled|originCwd|pendingBaseline|replyModel|modelSteps|continuation|"error"/);
+      assert.doesNotMatch(wireText, SENSITIVE_PATTERN);
+    },
+    baselineReadings(metrics) {
+      assert.equal(metrics.tps, 30);
+    },
+    renderChecks(rendered) {
+      assert.doesNotMatch(rendered.join('\n'), /MUST_NOT_RENDER_290_/);
+    },
+  },
 ];
 
 const readFixture = (scenario) => fs.readFileSync(path.join(FIXTURES, scenario.fixture), 'utf8');
