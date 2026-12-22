@@ -887,8 +887,8 @@ test('runtime renders config-derived effort muted until a wire row confirms', as
     },
   });
 
-  // Even the explicit [thinking] effort is provisional: the host does not
-  // persist the top tier, so config-derived values render muted.
+  // Even an explicit [thinking] effort is a global default rather than an
+  // authoritative session-start runtime field, so config-derived values render muted.
   const explicit = await run(explicitConfig);
   assert.ok(explicit.line.includes('\x1b[38;2;147;153;178m high\x1b[0m'), explicit.line);
 

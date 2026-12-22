@@ -30,7 +30,7 @@ Kimi Code CLI 的自定义底部状态栏（HUD）——零依赖 Node.js 脚本
 | 推荐运行时 | 处于上游维护窗口内的 Node.js LTS（撰写本文时为 22 / 24） | 日常开发与发布验证以此为准 |
 | 尽力兼容运行时 | 满足最低要求 **Node.js ≥ 18** 的所有版本（最低要求不变） | 已结束上游官方维护（EOL）的版本（如 18 / 20）不做主动测试；相关问题按尽力兼容处理 |
 | 操作系统 | macOS / Linux / Windows | macOS 是维护者的主要开发与动态验证环境；Linux 由 CI 自动化测试覆盖（实际矩阵以 [`.github/workflows/test.yml`](.github/workflows/test.yml) 为准）；Windows 为尽力兼容——Git 探针已按 Windows 约定做可信可执行解析（含 `PATHEXT`，见 [KI-7](KNOWN_ISSUES.md#ki-7-the-git-dirty-probe-used-a-bare-executable-name-before-trust)），**2026-09-18 已在 Windows 11 + Windows Terminal 真实环境完成 HUD 动态验证**（真实 PTY 下全屏模式的逐帧渲染、行 1 刷新、行 2 归属、额度刷新与冷启动耗时，当时用的是 2.0.0 与上线前的 `KIMI_CODE_TUI_FULL_SCREEN=1` 开关；当前可设置 `tui.toml` 的 `tui_mode = "fullscreen"`，也可用 `KIMI_CODE_TUI_FULL_SCREEN=1/0` 按进程覆盖（2.9.0 起未显式配置时稳定默认全屏），证据见 [KI-8](KNOWN_ISSUES.md#ki-8-fullscreen-mode-lacks-current-version-live-hud-verification)）；窗口 resize、`/reload-tui` 热重载与失败回退仍未实测 |
-| Kimi Code 宿主 | 源码与合成 fixture 基线 **2.9.0**；真实 2.9.0 TUI/远端验收待完成 | 逐版本契约审计与固定的上游提交见 [CAPABILITIES.md](CAPABILITIES.md) |
+| Kimi Code 宿主 | 源码与合成 fixture 基线 **2.10.2**；真实 2.10.2 TUI/远端验收待完成 | 逐版本契约审计与固定的上游提交见 [CAPABILITIES.md](CAPABILITIES.md) |
 
 CI 矩阵的增删是测试覆盖的变化，不构成支持契约的扩张或收缩；支持范围以本节为准。跨操作系统的交互式宿主矩阵（真实 TUI、终端模拟器、插件生命周期）已补齐 Windows 一行（Windows 11 + Windows Terminal，见 [KI-8](KNOWN_ISSUES.md#ki-8-fullscreen-mode-lacks-current-version-live-hud-verification)），macOS Terminal 与 Linux PTY 组合仍在补齐。
 
@@ -81,7 +81,7 @@ HUD 自有设置保存在 `~/.kimi-code-hud/config.json`（JSON；容忍未知�
 每段的精确口径（样本接纳规则、wire 推导路径、失败关闭边界、持久化文件）见 [CAPABILITIES.md](CAPABILITIES.md)。要点：
 
 - 速度样本只接纳流式 ≥250ms、≤1000 t/s 的 `step.end`，取最近 10 分钟内最多 5 个的中位数；预热与窗口过期以暗灰显示，模型切换重新预热；
-- 模型/thinking 优先取 wire（`profile.bind`、会话内切换的 `config.update` 与每次请求的 `llm.request`），只有 wire 记录会让 effort 以默认色显示；wire 未到达的懒启动阶段解析全局 `config.toml`，config 来源（含显式 `[thinking].effort` 键）一律灰显——顶档 effort 宿主不落盘会使 config 无声过期，HUD 无法判断 config 是否仍代表当前选择；解析结果按会话快照 `~/.kimi-code-hud/sessions/thinking-<sessionId>.json` 固定并记录 config 依据，依据变化即重解析，wire 确认过的会话不受其他会话 `/effort` 改写全局配置的影响。懒启动阶段 max 档只能显示模型默认值或旧值（[KI-5](KNOWN_ISSUES.md#ki-5-lazy-start-effort-follows-configtoml-where-the-top-effort-tier-is-never-persisted)）；
+- 模型/thinking 优先取 wire（`profile.bind`、会话内切换的 `config.update` 与每次请求的 `llm.request`），只有 wire 记录会让 effort 以默认色显示；wire 未到达的懒启动阶段解析全局 `config.toml`，config 来源（含显式 `[thinking].effort` 键）一律灰显——config 描述全局默认值，不是当前会话启动时的权威运行态；解析结果按会话快照 `~/.kimi-code-hud/sessions/thinking-<sessionId>.json` 固定并记录 config 依据，依据变化即重解析，wire 确认过的会话不受其他会话 `/effort` 改写全局配置的影响。2.10.1 起托管模型会把 effort 随模型默认值保存，旧的“顶档不落盘”机制已移除，但懒启动信息缺口仍在（[KI-5](KNOWN_ISSUES.md#ki-5-lazy-start-effort-follows-configtoml-before-the-first-wire-row)）；
 - gen 计时以用户 prompt 为锚；2.6.0+ 的 `turn.prompt.trigger = "notify" / "continue"` 不会在回放 origin 看似 user 时重置该锚点，旧记录仍按 `origin.kind` 判定；
 - goal / swarm / tower 状态从主 agent wire 的 `goal.*` / `swarm_mode.*` / `tower_mode.*` 事件折叠；与宿主 2.3.2+ 的回放语义一致，旧会话里 `trigger: "tool"` 的 `swarm_mode.enter` 不再点亮 `[swarm]`；后台任务徽章从 `task.started` / `task.terminated` 与 `tasks/<taskId>.json` 旁车双源合并（取较新记录），只计 `running`（被标 `lost` 后仍有新写入的续跑子代理除外，上游 issue MoonshotAI/kimi-code#3350）；
 - Git 分支优先使用宿主 payload；Kimi Code 2.5+ 的远程会话可因此显示远端分支。dirty `*` 仍来自本机探针，但仅在本机能验证符号 HEAD 时执行；本地不可验证路径保持 branch-only。远端路径恰好命中本机仓库时仍可能误标，因为 payload 没有环境标记（[KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer)）；
@@ -92,6 +92,8 @@ HUD 自有设置保存在 `~/.kimi-code-hud/config.json`（JSON；容忍未知�
 在 2.7.0 中，`kind = "prediction"` 的旁路请求不推进主回合活动态，也不覆盖正式回合的模型/thinking；其真实 `usageScope = "prediction"` 用量仍计入 Session Cost。TTFT 跟随宿主从 `generate` 入口（含 request-build）计时，TPS 的流式终点跟随 `decoder.end()`；真实 2.7.0 三轮样本已复核，250ms / 1000 t/s 门槛保持不变。详见 [2.7.0 审查](docs/upstream-2.7.0-review.md)。
 
 2.9.0 新增持久化 `tools.settled` 与 turn 模型归因字段，但不会把工具正文、路径或模型列表带入 HUD；Gemini 的 thoughts tokens 按宿主上报计入 output。fullscreen 成为稳定默认，worktree 与 `detached` 的内置展示仍按 HUD 的既有降级边界处理。详见 [2.9.0 审查](docs/upstream-2.9.0-review.md)。
+
+2.10.2 保留 10 字段状态行 payload、300ms 截止时间与 footer 行所有权，并修复 Windows 含双引号命令的宿主执行。wire manifest 68 → 64，移除 HUD 本就不消费的四个 `token_counting.*` 项；托管额度字段与 `managed:kimi-code` 归属保持。详见 [2.10.2 审查](docs/upstream-2.10.2-review.md)。
 
 ## 工作原理
 
@@ -127,7 +129,7 @@ provider 余额 / 用量窗口按**该 provider 的 `base_url` 官方 host** 选
 
 ## 能力与已知问题
 
-- [能力清单](CAPABILITIES.md)：Kimi Code 2.9.0 第一行 slots 的覆盖情况、数据来源，以及已经可读但尚未展示的 Cache/token/goal/task/Git 等信息；
+- [能力清单](CAPABILITIES.md)：Kimi Code 2.10.2 第一行 slots 的覆盖情况、数据来源，以及已经可读但尚未展示的 Cache/token/goal/task/Git 等信息；
 - [已知问题](KNOWN_ISSUES.md)：Git、终端宽度、失败帧与全屏动态验证缺口及验收条件。
 
 ## 隐私与安全

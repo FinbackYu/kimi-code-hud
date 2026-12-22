@@ -754,3 +754,28 @@ Baseline delta (2.7.0 → 2.9.0), reviewed 2026-12-05:
   The usage request-count P1 and projects.json label/parent P2 remain open.
   No real 2.9.0 TUI, remote, managed-account/DeepSeek or KI-20 acceptance is
   claimed by this source/fixture baseline.
+
+
+Baseline delta (2.9.0 → 2.10.2), reviewed 2026-12-22:
+
+- Target: annotated `@moonshot-ai/kimi-code@2.10.2`, tag object
+  `97bc59ba9cf9a793316cfe63083df98bc2758b2f`, peeled commit
+  `817e5b32b960ccadee1bf0bbd5aea499bd9f4fed` (published 2026-12-21 13:53 UTC).
+  The range is non-linear: merge-base `262d0ce45f485fe0ecdb3c1a92f4e5bdbbf3e864`,
+  402 target-side commits and 9 previous-only commits. The endpoint diff has
+  4,096 changed files (+267,141/−196,656), covering 2.10.0, 2.10.1 and 2.10.2.
+  [Full review](upstream-2.10.2-review.md).
+- The 10-field status-line payload, 300ms runner, capture cap and footer
+  ownership remain. Windows custom commands receive host-side whole-command
+  quoting and `windowsVerbatimArguments`; POSIX behavior is unchanged.
+- The manifest drops 68 → 64 by removing four `token_counting.*` Ops that the
+  HUD never consumed. Existing legacy no-op input and its stripped reference
+  baseline cover the change without duplicating a fixture with no new row shape.
+- Managed quota moves from oauth to account with URLs, ratio fields and
+  `managed:kimi-code` attribution intact. Session indexing changes to SQLite,
+  while direct per-agent wire files remain the HUD's source.
+- 2.10.1 removes the blanket top-tier effort omission. KI-5 now records the
+  remaining lazy-start runtime-field gap rather than the old persistence rule.
+  The Beta `tui_dom` renderer remains opt-in and without live HUD acceptance.
+- No real 2.10.2 TUI, remote, managed-account/DeepSeek or KI-20 acceptance is
+  claimed by this source/fixture baseline.

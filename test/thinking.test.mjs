@@ -134,9 +134,8 @@ test('always_thinking models never resolve to off', () => {
 
 test('config-derived levels stay provisional in every source layer', () => {
   withConfig(CONFIG, (configPath) => {
-    // Even the explicit [thinking] effort stays provisional: the host does
-    // not persist the top effort tier, so config can silently lag the
-    // current choice.
+    // Even an explicit [thinking] effort stays provisional: config describes
+    // global defaults, not the active session's authoritative start effort.
     assert.deepEqual(
       resolveThinkingLevel({ sessionLevel: null, model: 'K3', configPath }),
       { level: 'high', confirmed: false },
@@ -313,7 +312,7 @@ test('wire levels are confirmed; config inference is provisional', () => {
       { level: 'max', confirmed: true },
     );
     // Even an explicit config effort stays provisional until a wire row
-    // confirms it (the top tier is never persisted to config.toml).
+    // confirms it (global config is not the session's runtime start effort).
     assert.deepEqual(
       resolveThinkingLevel({ sessionLevel: null, model: 'K3', configPath }),
       { level: 'high', confirmed: false },

@@ -1,18 +1,18 @@
 # HUD capabilities
 
-- Last verified: 2026-12-05
+- Last verified: 2026-12-22
 - HUD behavior baseline: `v0.9.5` (`0649106`)
-- Kimi Code baseline: `2.9.0` (`914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58`)
-- Release status (2026-12-05): 2.9.0 is the audited source/fixture baseline,
-  covering 2.8.0, 2.8.1 and 2.9.0. The 2.7.0 → 2.9.0 range is non-linear:
-  396 commits / 3,328 changed files (+322,824/−86,027), with 7 previous-only
-  commits around merge-base `08997afe`. The 10-field status-line payload and
-  300ms runner are byte-identical. The manifest grows 67 → 68 with
-  `tools.settled`; its tool content and the new turn/compaction/worktree fields
-  leave HUD state and rendering unchanged. Fullscreen is now the stable default,
-  while the footer adds worktree presentation without adding a payload marker
-  (see [docs/upstream-2.9.0-review.md](docs/upstream-2.9.0-review.md)). No real
-  2.9.0 TUI session was captured. KI-20's real host acceptance, KI-8's
+- Kimi Code baseline: `2.10.2` (`817e5b32b960ccadee1bf0bbd5aea499bd9f4fed`)
+- Release status (2026-12-22): 2.10.2 is the audited source/fixture baseline,
+  covering 2.10.0, 2.10.1 and 2.10.2. The 2.9.0 → 2.10.2 range is non-linear:
+  402 target-side commits / 4,096 changed files (+267,141/−196,656), with 9
+  previous-only commits around merge-base `262d0ce4`. The 10-field status-line
+  payload, 300ms runner and footer ownership remain; Windows adds host-side
+  quoting for custom commands. The manifest drops 68 → 64 with four
+  `token_counting.*` removals that the HUD never consumed. Managed quota fields
+  and provider identity survive the oauth → account package move. See
+  [docs/upstream-2.10.2-review.md](docs/upstream-2.10.2-review.md). No real
+  2.10.2 TUI session was captured. KI-20's real host acceptance, KI-8's
   current-version live fullscreen matrix, a real remote environment, and a real
   managed-account / DeepSeek smoke remain unverified.
 
@@ -24,16 +24,16 @@ Open parity gaps and their acceptance criteria live in
 Upstream references are pinned to the audited commit so a later `main` change
 cannot silently change the baseline:
 
-- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/components/chrome/footer.ts)
-- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/utils/status-line-command.ts)
-- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/utils/git/git-status.ts)
-- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/packages/agent-core-v2/docs/wire-manifest.d.ts) — 68 types in the released 2.9.0 manifest
-- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58/apps/kimi-code/src/tui/commands/registry.ts)
+- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/components/chrome/footer.ts)
+- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/utils/status-line-command.ts)
+- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/utils/git/git-status.ts)
+- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/packages/agent-core-v2/docs/wire-manifest.d.ts) — 64 types in the released 2.10.2 manifest
+- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/commands/registry.ts)
 
-Per-release baseline audit history (0.32.0 → 2.9.0, including the #3970
+Per-release baseline audit history (0.32.0 → 2.10.2, including the #3970
 prep) lives in
 [docs/capabilities-archive.md](docs/capabilities-archive.md). The sections
-below describe the current contract against the pinned 2.9.0 baseline; new
+below describe the current contract against the pinned 2.10.2 baseline; new
 release audits are appended to the archive instead of growing this file.
 
 ## Footer coverage
@@ -43,14 +43,14 @@ an intentional presentation choice; **degraded** loses useful upstream detail;
 **missing** is an open parity gap; **host-owned** remains on footer line 2 and
 does not need to be redrawn by the command.
 
-| Official line-1 slot or state | Upstream 2.9.0 | HUD reviewed branch | Status |
+| Official line-1 slot or state | Upstream 2.10.2 | HUD reviewed branch | Status |
 |---|---|---|---|
 | permission mode | `manual` has no badge; official naming "Always Ask" / "Ask When Needed" / "Never Ask"; `auto` / `yolo` use the warning color; Never Ask still waits for Plan-mode plan review | Reads `permissionMode`; always shows a badge with the official labels by default (`short` opt-out), paints `[Never Ask]` red and `[Always Ask]` faded blue | covered, presentation variant |
 | plan mode | `plan` in the mode slot; only the user can enter Plan mode, and every plan waits for review | Reads `planMode` | covered, presentation variant |
 | swarm mode | `swarm` in the mode slot; replay ignores legacy `swarm_mode.enter` rows with `trigger: "tool"` | Rebuilds state from main-wire `swarm_mode.enter` / `swarm_mode.exit` with the same legacy-tool exclusion; a future `payload.swarmMode` also works | covered since HUD 0.2.7; legacy replay fixed in HUD v0.9.3 (issue #62) |
 | tower mode | separate orchestration state | Rebuilds state from main-wire `tower_mode.enter` / `tower_mode.exit`; optional enter `sessionId` is metadata only; a future `payload.towerMode` also works; 2.2.0 dropped the optional `base` field and the `tower.base` state, which the HUD never consumed | covered |
 | goal | status, elapsed time, turns, optional turn budget | Rebuilds `goal.create` / `goal.update` / `goal.clear` / `forked`; renders a shortened badge — status lives on the goal word's color (active blue, blocked amber, paused muted), turns and optional turn budget kept, elapsed clock dropped | covered, presentation variant |
-| model and thinking | display name plus `thinking` or `thinking: <effort>` | Uses payload model plus wire/config snapshot; renders bare effort (`K3 high`). Every config-derived value — an explicit `[thinking].effort` key included — stays muted until the first wire row confirms it, because the top `max` tier is never persisted to config.toml and config can silently lag the current choice ([KI-5](KNOWN_ISSUES.md#ki-5-lazy-start-effort-follows-configtoml-where-the-top-effort-tier-is-never-persisted)) | covered, presentation variant |
+| model and thinking | display name plus `thinking` or `thinking: <effort>` | Uses payload model plus wire/config snapshot; renders bare effort (`K3 high`). Every config-derived value — an explicit `[thinking].effort` key included — stays muted until the first wire row confirms it, because config describes global defaults rather than an authoritative session-start runtime field. Since 2.10.1, subscription-model effort is saved with the model default; the former top-tier omission no longer drives this boundary ([KI-5](KNOWN_ISSUES.md#ki-5-lazy-start-effort-follows-configtoml-before-the-first-wire-row)) | covered, presentation variant |
 | background Shell | `[N task(s) running]` for running `process` / `bash-*` tasks | Reduces main-wire `task.started` / `task.terminated` and reconciles `tasks/<taskId>.json` sidecars; renders the same badge between model and cwd | covered — [KI-1](KNOWN_ISSUES.md#ki-1-background-task-badges-are-absent) closed |
 | background Agent | `[N agent(s) running]` for running `agent` tasks | Same reducer; `agent` kind is counted and badged separately; a lost-then-resumed agent counts while its own wire stays fresh — [KI-15](KNOWN_ISSUES.md#ki-15-a-resumed-background-agent-was-invisible-to-the-task-badges) | covered — [KI-1](KNOWN_ISSUES.md#ki-1-background-task-badges-are-absent) closed |
 | environment | remote environment id, connection state and first error line; local renders nothing | No status-line field exposes it; the HUD does not currently reduce `environment.set_binding` or draw an environment badge | missing / readable-but-unrendered |
@@ -61,7 +61,7 @@ does not need to be redrawn by the command.
 | Context and transient hint | context percentage and exact current/max tokens; transient hint at left | still rendered by the host on line 2 | host-owned, preserved; the reported value follows `[token_counting]` strategy |
 
 The two task rows share one implementation area (`src/metrics-tasks.mjs`).
-Kimi Code 2.9.0 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
+Kimi Code 2.9.0 through 2.10.2 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
 the durable `task.started` / `task.terminated` Ops retain their schema and cover
 current hosts, while the bounded sidecar reader remains a legacy fallback.
 They are not inferred from `metrics.activeAgents`: that value includes the
@@ -72,7 +72,7 @@ main agent and means "recently generating or holding an LLM request", not
 
 The HUD is observational: once installed and enabled, it reacts to Kimi Code
 state and does not define its own slash commands. The slash commands below are
-built into Kimi Code 2.9.0. HUD installation, configuration, and lifecycle
+built into Kimi Code 2.10.2. HUD installation, configuration, and lifecycle
 commands are documented in [README.md](README.md#安装) and
 [README.en.md](README.en.md#install).
 
@@ -187,33 +187,34 @@ active-chain boundary is tracked in
 | `[models."<alias>".upgrade]` | per-alias registry migration metadata added in 2.3.1: `model`, `migration_markdown`, optional `retirement_at` (the config table is a nested subtable like `[models."<alias>".overrides]`) | not rendered | migration copy and retirement dates are host-registry content, not footer material; the HUD keeps reading only `provider`/`model`/`display_name`/capability/effort keys from the same table, and a sibling `.upgrade` subtable does not truncate them |
 | upstream tip table | tip text, priority, solo/pair behavior | unused | it can be copied only with an explicit sync/drift strategy; it is not present in payload or wire data |
 
-## 2.9.0 tool settlement, worktrees and usage
+## 2.10.2 status-line execution, manifest and account move
 
-- Durable `tools.settled` carries complete tool descriptions and parameters so
-  the host can restore deferred tools. The HUD does not need those definitions:
-  its reducers already gate on exact record types, and the new fixture proves
-  tool content cannot create activity, model metadata, badges or rendered text.
-- `turn.ended.replyModel` / `modelSteps` describe the reply's model and each
-  step/subagent model, while `continuation` distinguishes turn/background/none.
-  The HUD continues to use only the turn's timestamp to settle generation; it
-  does not replace the primary model or infer request counts from those fields.
-- Fullscreen is the stable default with regular-mode fallbacks for tmux control
-  mode, Termux and `TERM=dumb`. `/reload-tui` can switch modes in place. The
-  official footer can display a worktree name and `detached`; the payload still
-  has only the original 10 fields, so the HUD keeps its documented basename and
-  no-detached-branch degradation instead of inferring new metadata.
-- Gemini cancellation now closes the connection and preserves usage, and
-  `thoughtsTokenCount` is included in output. The HUD and usage both consume
-  the resulting four-counter `usage.record` as reported, without adding a
-  separate reasoning component or double-counting `step.end` usage.
-- `wheel_scroll_lines` and `[experimental.cli]` are host settings preserved by
-  the HUD's TOML lifecycle. `/lab` is primary with `/experiments` and
-  `/experimental` retained as aliases. Personal/business `/workspace` switching
-  rewrites credentials; the HUD's existing credential-content context tag hides
-  the previous scope's cached quota until the current token refreshes it.
+- Windows custom commands now run through `cmd /d /s /c` with the whole command
+  quoted and `windowsVerbatimArguments`; POSIX execution is unchanged. The
+  status-line payload remains the same 10 fields, with the 300ms timeout,
+  first-line/65,536-byte capture rules and cached-last-good behavior intact.
+- The persisted manifest drops 68 → 64 by removing `token_counting.measured`,
+  `rebased`, `truncated` and `turn_recorded`. HUD reducers never consumed them.
+  The existing token-counting fixture remains a legacy no-op counterexample;
+  its stripped reference baseline covers the current shape without a duplicate
+  fixture. `usage.record`, task Ops and turn payloads retain their consumed
+  shapes; owner moves and `turn.ended.observable = false` do not move the wire
+  file boundary.
+- Managed usage moves from `packages/oauth` to `packages/account`. The two
+  region URLs, `limit_5h` / `limit_7d` / `limit_month_total` /
+  `limit_month_code`, ratio parsing and credential boundaries remain unchanged;
+  `managed:kimi-code` still gates HUD quota.
+- Session indexing moves to `node:sqlite` with a direct-file fallback. The HUD
+  still locates append-only `sessions/<project>/<session>/agents/<agent>/wire.jsonl`
+  files directly, so the index backend is not a new HUD dependency.
+- Since 2.10.1, saving a subscription model also persists its effort default;
+  the old top-tier omission is gone. HUD config-derived values remain
+  provisional until wire confirmation because global defaults cannot identify
+  an active session's frozen start-time effort. The Beta `tui_dom` renderer is
+  experimental and does not alter the stable status-line contract.
 
-The released-source comparison, counterexamples and remaining boundaries live
-in [docs/upstream-2.9.0-review.md](docs/upstream-2.9.0-review.md).
+The released-source comparison, parity searches and remaining boundaries live
+in [docs/upstream-2.10.2-review.md](docs/upstream-2.10.2-review.md).
 
 ## Token meanings
 

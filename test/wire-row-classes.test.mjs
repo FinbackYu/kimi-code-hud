@@ -130,9 +130,13 @@ const SCENARIOS = [
     },
   },
   {
-    label: 'token_counting rows',
+    // 2.10.2 removes all four token_counting Ops from the persisted manifest.
+    // Keep this legacy input as the no-op counterexample for older journals;
+    // its stripped baseline is the current semantic wire shape, so a duplicate
+    // fixture without those rows would add no released-schema coverage.
+    label: 'legacy token_counting rows (removed from the 2.10.2 manifest)',
     fixture: 'wire-events-token-counting.jsonl',
-    fixtureTitle: 'fixture mixes all three persisted token_counting row types into a normal session',
+    fixtureTitle: 'legacy token_counting rows stay no-op input after their 2.10.2 manifest removal',
     fold: 'noop',
     foldTitle: 'processWireChunk folds token_counting rows without touching the state',
     baselineTitle:

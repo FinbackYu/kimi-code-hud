@@ -1,8 +1,8 @@
 # Known issues
 
-- Last verified: 2026-12-05
+- Last verified: 2026-12-22
 - HUD behavior baseline: `v0.9.5` (`0649106`)
-- Kimi Code baseline: `2.9.0` (`914549ff404ade6c8ff5d55ad23c8d9c4fbf3e58`)
+- Kimi Code baseline: `2.10.2` (`817e5b32b960ccadee1bf0bbd5aea499bd9f4fed`)
 
 This file tracks open footer parity problems, information boundaries, and
 resolved compatibility or security constraints worth keeping as regression
@@ -107,7 +107,9 @@ In 2.9.0 the built-in footer adds a worktree label and displays `detached` for a
 empty branch, while `statusLinePayload()` converts that empty branch to `null`.
 The payload still exposes no worktree or environment marker. The HUD therefore
 keeps its shortened basename and shows no branch for a detached HEAD instead of
-inventing metadata. Project/worktree grouping does not change this ambiguity.
+inventing metadata. Project/worktree grouping does not change this ambiguity. In 2.10.2 the host
+only changes the displayed worktree subfolder separator to the platform-native
+`sep`; no worktree or environment field enters the status-line payload.
 
 The dirty probe itself is now bounded by a cross-process 15-second, 64-cwd
 cache and runs with `GIT_OPTIONAL_LOCKS=0`; this closes the per-frame scan/lock-contention
@@ -179,7 +181,7 @@ Acceptance criteria for closing as a HUD problem:
   contract test;
 - README instructions remain consistent with the observed runner behavior.
 
-## KI-5: Lazy-start effort follows config.toml, where the top effort tier is never persisted
+## KI-5: Lazy-start effort follows config.toml before the first wire row
 
 Status: open upstream API gap (narrowed 2026-09-14: the in-session-switch half
 recorded here against 0.34.0 is obsolete — 0.41.0 journals those switches)
@@ -189,7 +191,7 @@ Affected upstream slot: `model` / status-line payload
 The built-in footer renders the host's in-memory session state
 (`state.thinkingEffort`), so it always shows the current runtime effort. The
 custom status line has no such field: `StatusLinePayload` (10 fields,
-unchanged through 2.9.0) carries no thinking-effort entry.
+unchanged through 2.10.2) carries no thinking-effort entry.
 
 In-session switches: the original finding, verified against 0.34.0 wires, was
 that a switch emits no local event the HUD could read. That is no longer true:
@@ -206,26 +208,24 @@ before the first turn's wire rows land the HUD has no per-session source and
 resolves the global `config.toml` (`src/thinking.mjs`). Everything derived
 that way — an explicit `[thinking].effort` key, the model `default_effort`,
 the boolean `"on"` fallback, a capability-derived off — renders muted until
-the first wire row confirms the level. The HUD deliberately does not treat
-even the explicit config key as confirmed: the top-tier behavior below can
-leave config.toml silently stale, and the HUD cannot tell a fresh config
-from a stale one, so a bright value would mark a possibly-wrong level as
-verified. Only wire records (`config.update` / `profile.bind` /
-`llm.request`) promote the level to the default color.
+the first wire row confirms the level. Config describes global defaults, not
+an authoritative session-start runtime field: the active session freezes its
+effort at start, and another session can rewrite the global file. Only wire
+records (`config.update` / `profile.bind` / `llm.request`) promote the level
+to the default color.
 
-Top-tier limitation — accepted upstream information gap: selecting a model's
-highest declared effort (the last `support_efforts` entry, e.g. `max`) is
-deliberately not persisted: the host writes only `[thinking] enabled = true`
-with no `effort` key, "so the most expensive tier never becomes the global
-default for every new session" (`apps/kimi-code/src/tui/utils/thinking-config.ts`
-`thinkingEffortToConfig`), and re-confirming the effort the picker showed
-persists only `enabled`, leaving the stored effort preference alone
-(`tui/commands/config.ts` `persistModelSelection`). The merge keeps the
-previous value, so in the lazy-start window the HUD can only show the model
-`default_effort` or the stale previous effort — never `max`. The truth
-appears with the first wire row. The HUD does not guess around this; it
-documents the window. (HUD-side handling: config-derived snapshots re-resolve
-when the config basis changes, wire-pinned snapshots are immune.)
+2.10.1 update — the old top-tier persistence mechanism is gone:
+`thinkingEffortToConfig` now saves subscription-model picks at or above the
+delivered default as that model's default effort; other providers persist the
+picked value directly. A top tier can therefore persist when it is the model
+default, while a higher session pick can intentionally differ from the saved
+default. This does not close the lazy-start API gap. HUD config-derived
+snapshots still re-resolve when their config basis changes, and wire-pinned
+snapshots remain immune to later global edits.
+
+Before 2.10.1, selecting the highest declared effort could omit the `effort`
+key entirely. That historical mechanism explains older fixtures and reviews;
+it is no longer the current reason for provisional rendering.
 
 Acceptance criteria:
 
@@ -237,8 +237,8 @@ Acceptance criteria:
   and config-derived fallbacks;
 - the next-request fallback keeps working unchanged on hosts without
   `config.update` rows;
-- the `max`-tier mismatch stays confined to the lazy-start window and is
-  documented here rather than hidden.
+- config-derived defaults, including persisted top tiers, remain provisional
+  until a wire row confirms the active session's actual effort.
 
 ## KI-6: Mixed-provider sessions could show a partial cost
 
@@ -409,6 +409,12 @@ official footer adds transient-spinner and worktree rendering while custom
 line 1 and host line 2 retain their ownership. No real 2.9.0 default, fallback,
 resize, reload or failure frame was exercised.
 
+2.10.2 review: the payload and footer ownership are unchanged; Windows custom
+commands receive host-side quoting and `windowsVerbatimArguments`. The 2.10.1
+Beta `tui_dom` / `KIMI_CODE_EXPERIMENTAL_TUI_DOM` renderer remains opt-in and
+restart-scoped. No real 2.10.2 default, fallback, resize, reload, failure or
+Beta-renderer HUD frame was exercised.
+
 Still open: resize behavior, `/reload-tui`, and failure-frame fallback are
 not yet exercised. The classic conhost window could not be produced on this
 host (every console delegates to Windows Terminal, including elevated
@@ -419,7 +425,7 @@ Acceptance criteria:
 
 - launch Kimi Code with fullscreen `tui_mode` in a real PTY (the 0.38.0
   env-gated wording is obsolete); ✅ 2026-09-18 via the then-current switch (host 2.0.0, WT 1.24, Win11)
-- on 2.9.0, exercise stable-default fullscreen, tmux -CC / Termux /
+- on 2.10.2, exercise stable-default fullscreen, tmux -CC / Termux /
   `TERM=dumb` fallback, and `KIMI_CODE_TUI_FULL_SCREEN=0`; source-reviewed, live acceptance open
 - verify line 1 refresh, line 2 context ownership, resize, reload, and fallback; — line 1 refresh ✅, line 2 ownership ✅; resize/reload/fallback still open
 - record the terminal/OS matrix without weakening the 220ms HUD budget. — Windows row recorded ✅; macOS/Linux rows pending
@@ -853,7 +859,7 @@ countdowns, freshness and expiry. No real credentials or user data were used.
 
 ## KI-20: Git status probe still runs repository-configured clean filters
 
-Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.9.0)
+Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.10.2)
 
 Affected area: Git dirty probe / untrusted workspace execution
 
@@ -902,7 +908,7 @@ Acceptance criteria:
 - [x] isolated regression fails if either filter runs;
 - [x] bounded, silent fallback and a shared 150ms probe budget;
 - [x] keep branch/dirty output while the probe uses index metadata only;
-- [ ] trigger the relevant paths in a real current-host session (2.9.0 remains unrecorded) and record the result.
+- [ ] trigger the relevant paths in a real current-host session (2.10.2 remains unrecorded) and record the result.
 
 ## KI-21: Provider balance does not resolve `api_key_env`
 
