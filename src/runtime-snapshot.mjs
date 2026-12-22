@@ -48,6 +48,16 @@ export function layoutFromSnapshot(snapshot, env = process.env) {
     : 'normal';
 }
 
+/** Monthly quota beside a weekly window is opt-in. Env 1/0 beats config.json;
+ * unknown values fall through to config, whose default keeps triple plans at
+ * 5h/7d. Plans without a weekly window keep their monthly window regardless. */
+export function showMonthlyQuotaFromSnapshot(snapshot, env = process.env) {
+  const override = env.KIMI_HUD_SHOW_MONTHLY_QUOTA;
+  if (override === '1') return true;
+  if (override === '0') return false;
+  return snapshot?.hudConfig?.showMonthlyQuota === true;
+}
+
 /** Permission badge wording: 'official' mirrors the host's 0.40.0+
  * permission-mode display names (Always Ask / Ask When Needed / Never Ask)
  * and is the default; 'short' keeps the historical compact badges. Env

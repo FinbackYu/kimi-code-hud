@@ -6,6 +6,13 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Default three-window Kimi subscription plans to 5h/7d, with
+  `showMonthlyQuota` / `KIMI_HUD_SHOW_MONTHLY_QUOTA=1` opting into mo;
+  two-window 5h/mo plans keep both windows. Compact layout retains the selected
+  windows without bars, and the monthly kimi/code breakdown is omitted.
+
 ## [0.9.5] - 2026-11-20
 
 ### Fixed

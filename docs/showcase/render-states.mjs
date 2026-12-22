@@ -228,7 +228,7 @@ const STATES = [
     id: 'layout-compact',
     group: '布局与主题',
     label: 'compact 布局 · 窄终端兜底',
-    note: '行宽超 200 字符自动降级至此：配额与 Cache 无条/无明细、7d 周窗口不显示、模型只带等级词、项目段只剩 git 分支',
+    note: '行宽超 200 字符自动降级至此：5h/7d 配额保留但无柱体、Cache 无明细、模型只带等级词、项目段只剩 git 分支',
     ctx: ctx({ layout: 'compact' }),
   },
   {

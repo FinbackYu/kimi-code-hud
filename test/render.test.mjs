@@ -37,7 +37,7 @@ function quotaAt(weekly = null, windows = [{ label: '5h', used: 31, limit: 100, 
   return { fetchedAt: NOW - 30_000, weekly, windows };
 }
 
-test('ratio quota displays monthly total and derives kimi as total minus code', () => {
+test('three-window plan defaults to 5h/7d and opts into mo without breakdown', () => {
   const parsed = parseQuotaPayload({ usages: {
     limit_5h: { used_ratio: 0.25 },
     limit_7d: { used_ratio: 0.5 },
@@ -45,10 +45,34 @@ test('ratio quota displays monthly total and derives kimi as total minus code', 
     limit_month_code: { used_ratio: 0.2 },
   } });
   for (const layout of ['normal', 'compact']) {
-    const [line] = renderHud(baseCtx({ layout, quota: { fetchedAt: NOW, ...parsed } }));
-    assert.match(line, /5h (?:█+ +)?25%/);
-    assert.match(line, /mo (?:█+ +)?60% \(kimi 40% · code 20%\)/);
-    assert.doesNotMatch(line, /kimi 60%|NaN|undefined/);
+    const quota = { fetchedAt: NOW, ...parsed };
+    const [defaultLine] = renderHud(baseCtx({ layout, quota }));
+    assert.match(defaultLine, /5h (?:█+ +)?25%/);
+    assert.match(defaultLine, /7d (?:█+ +)?50%/);
+    assert.doesNotMatch(defaultLine, /\bmo\b|\(kimi|code 20%/);
+
+    const [enabledLine] = renderHud(baseCtx({ layout, quota, showMonthlyQuota: true }));
+    assert.match(enabledLine, /5h (?:█+ +)?25%/);
+    assert.match(enabledLine, /7d (?:█+ +)?50%/);
+    assert.match(enabledLine, /mo (?:█+ +)?60%/);
+    assert.doesNotMatch(enabledLine, /\(kimi|code 20%|NaN|undefined/);
+  }
+});
+
+test('5h + monthly plan always renders both without a weekly placeholder', () => {
+  const parsed = parseQuotaPayload({ usages: {
+    limit_5h: { used_ratio: 0.25 },
+    limit_month_total: { used_ratio: 0.6 },
+    limit_month_code: { used_ratio: 0.2 },
+  } });
+  for (const layout of ['normal', 'compact']) {
+    for (const showMonthlyQuota of [undefined, false, true]) {
+      const [line] = renderHud(baseCtx({
+        layout, quota: { fetchedAt: NOW, ...parsed }, showMonthlyQuota,
+      }));
+      assert.match(line, /5h (?:█+ +)?25% · mo (?:█+ +)?60%/);
+      assert.doesNotMatch(line, /7d|\(kimi|code 20%/);
+    }
   }
 });
 
@@ -74,7 +98,8 @@ test('ratio quota keeps freshness, reset countdown and finite display boundaries
   const quota = { ...parsed, fetchedAt: NOW - QUOTA_STALE_MARK_MS - 1 };
   const [stale] = renderHud(baseCtx({ layout: 'compact', quota }));
   assert.match(stale, /5h 120% ~2h18m/);
-  assert.match(stale, /kimi 0% · code 20%/);
+  assert.match(stale, /mo 10%/);
+  assert.doesNotMatch(stale, /\(kimi|code 20%/);
   assert.match(stale, /\[stale\]/);
   const [expired] = renderHud(baseCtx({ quota: { ...quota, fetchedAt: NOW - QUOTA_STALE_MAX_MS - 1 } }));
   assert.doesNotMatch(expired, /mo 10%|120%/);
@@ -132,14 +157,14 @@ test('formatCountdown formats d/h/m and reset states', () => {
   assert.equal(formatCountdown('garbage', NOW), null);
 });
 
-test('compact layout: model, git, speed, window pct + countdown', () => {
+test('compact layout keeps every quota window and drops the bars', () => {
   const [line] = renderHud(baseCtx({ layout: 'compact' }));
   const parts = line.split(' │ ');
   assert.equal(parts[0], '[Always Ask] K3');
   assert.equal(parts[1], 'git:(main*)');
   assert.equal(parts[2], '⚡ 47');
-  assert.equal(parts[3], '5h 31% ~2h18m');
-  assert.equal(parts.length, 4); // no project, no bar, no weekly
+  assert.equal(parts[3], '5h 31% ~2h18m · 7d 25% ~3d2h');
+  assert.equal(parts.length, 4); // no project or bar
 });
 
 test('normal layout adds project, t/s+TTFT, countdown and weekly', () => {
@@ -593,14 +618,24 @@ test('live gen timer stays bright when the stale speed dims', () => {
 
 test('width defense downgrades normal -> compact', () => {
   const longName = 'x'.repeat(180);
+  const parsed = parseQuotaPayload({ usages: {
+    limit_5h: { used_ratio: 0.25 },
+    limit_7d: { used_ratio: 0.5 },
+    limit_month_total: { used_ratio: 0.6 },
+    limit_month_code: { used_ratio: 0.2 },
+  } });
   const [line] = renderHud(baseCtx({
     layout: 'normal',
     payload: basePayload({ cwd: `/tmp/${longName}` }),
     metrics: { tps: 47, ttftMs: 1300, cache: CACHE_METRIC },
+    quota: { fetchedAt: NOW, ...parsed },
+    showMonthlyQuota: true,
   }));
   assert.ok(line.length <= 220); // compact tier guaranteed <= MAX_WIDTH
   assert.ok(!line.includes('kimi-code-hud')); // downgraded away from normal
   assert.ok(line.includes('Cache 92%')); // compact retains the percentage
+  assert.ok(line.endsWith(' │ 5h 25% · 7d 50% · mo 60%'));
+  assert.doesNotMatch(line, /\(kimi|code 20%/);
 });
 
 test('color badges use the fixed dark truecolor slots', () => {

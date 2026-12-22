@@ -512,7 +512,7 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
   return `${label} ${bar(fraction, useLevelColor, C)} ${pct}${suffix}`;
 }
 
-function quotaSegment({ layout, quota, color, now, C }) {
+function quotaSegment({ layout, quota, color, now, C, showMonthlyQuota }) {
   if (!quota) return null;
   // The age contract lives in quota.mjs so rendering and the refresh
   // scheduler share one boundary: fresh figures render normally, stale ones
@@ -540,24 +540,16 @@ function quotaSegment({ layout, quota, color, now, C }) {
     const text = formatWindow(sanitizeTerminalText(window?.label), window);
     if (text) parts.push(text);
   }
-  if (layout !== 'compact' || parts.length === 0) {
-    const text = formatWindow('7d', quota.weekly);
-    if (text) parts.push(text);
-  }
-  const total = quotaFraction(quota.monthly?.total);
-  const code = quotaFraction(quota.monthly?.code);
-  if (total !== null) {
-    let text = formatWindow('mo', quota.monthly.total);
-    if (code !== null) {
-      // monthCode is a share of monthTotal, not an independent allowance.
-      // Follow the upstream breakdown's subtraction and floating-point clamp.
-      const codeRatio = Math.min(code, 1);
-      const kimiRatio = Math.max(0, Math.min(Math.round((total - codeRatio) * 1e6) / 1e6, 1));
-      text += ` (kimi ${Math.round(kimiRatio * 100)}% · code ${Math.round(codeRatio * 100)}%)`;
+  const weekly = formatWindow('7d', quota.weekly);
+  if (weekly) parts.push(weekly);
+  if (showMonthlyQuota === true || !weekly) {
+    const total = quotaFraction(quota.monthly?.total);
+    const code = quotaFraction(quota.monthly?.code);
+    if (total !== null) {
+      parts.push(formatWindow('mo', quota.monthly.total));
+    } else if (code !== null) {
+      parts.push(formatWindow('mo code', quota.monthly.code));
     }
-    parts.push(text);
-  } else if (code !== null) {
-    parts.push(formatWindow('mo code', quota.monthly.code));
   }
   if (parts.length === 0) return null;
   const text = parts.join(stale ? dim(' · ') : ' · ');
@@ -720,6 +712,7 @@ function buildSegments(layout, ctx) {
  * @param {object} ctx.payload stdin snapshot from the host
  * @param {object|null} ctx.quota context-verified schema-v3 quota cache
  *   (weekly/windows plus the fetchedAt the age contract is checked against)
+ * @param {boolean} [ctx.showMonthlyQuota] add mo to plans that also report 7d (default false)
  * @param {object|object[]|null} ctx.providerUsage normalized provider facts
  * @param {object|null} ctx.metrics {tps, tpsStale, ttftMs, thinkingLevel, thinkingProvisional, goal, swarmMode, towerMode, cache, tpsTotal, tpsAgents, activeAgents, mainSpeed, mainActive, turnStartedAt, genSettledMs, genSettledAt, compactingSince, compactionMs, compactedAt, tasks}
  * @param {boolean} ctx.gitDirty

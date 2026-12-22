@@ -131,8 +131,8 @@ window.HUD_STATES = [
     "id": "layout-compact",
     "group": "布局与主题",
     "label": "compact 布局 · 窄终端兜底",
-    "note": "行宽超 200 字符自动降级至此：配额与 Cache 无条/无明细、7d 周窗口不显示、模型只带等级词、项目段只剩 git 分支",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;47%&nbsp;~2h43m"
+    "note": "行宽超 200 字符自动降级至此：5h/7d 配额保留但无柱体、Cache 无明细、模型只带等级词、项目段只剩 git 分支",
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;7d&nbsp;41%&nbsp;~2d12h"
   },
   {
     "id": "light-theme",
