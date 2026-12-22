@@ -14,7 +14,10 @@ import {
   resolveProviderUsageTarget,
   writeProviderUsageCache,
 } from '../src/provider-usage.mjs';
-import { captureRuntimeSnapshot } from '../src/runtime-snapshot.mjs';
+import {
+  captureRuntimeSnapshot,
+  showMonthlyQuotaFromSnapshot,
+} from '../src/runtime-snapshot.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -90,6 +93,25 @@ test('runtime snapshot reads and parses the four per-frame sources', () => {
   assert.match(snapshot.configTomlText, /anthropic/);
   assert.match(snapshot.tuiTomlText, /light/);
   assert.equal(snapshot.quota.fetchedAt, 1);
+});
+
+test('monthly quota preference defaults off and env 1/0 overrides config', () => {
+  assert.equal(showMonthlyQuotaFromSnapshot(null, {}), false);
+  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: {} }, {}), false);
+  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: { showMonthlyQuota: true } }, {}), true);
+  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: { showMonthlyQuota: 'true' } }, {}), false);
+  assert.equal(showMonthlyQuotaFromSnapshot(
+    { hudConfig: { showMonthlyQuota: false } },
+    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '1' },
+  ), true);
+  assert.equal(showMonthlyQuotaFromSnapshot(
+    { hudConfig: { showMonthlyQuota: true } },
+    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '0' },
+  ), false);
+  assert.equal(showMonthlyQuotaFromSnapshot(
+    { hudConfig: { showMonthlyQuota: true } },
+    { KIMI_HUD_SHOW_MONTHLY_QUOTA: 'bogus' },
+  ), true);
 });
 
 test('runtime snapshot skips the remaining sources once the deadline is spent', () => {
@@ -171,7 +193,7 @@ test('runtime shares one deadline and skips refresh and Git when budget is gone'
   assert.ok(result.line.includes('git:(main)'));
 });
 
-test('runtime passes a context-matching quota cache to render and refresh', async () => {
+test('runtime passes context-matching quota and monthly preference to render and refresh', async () => {
   const paths = makePaths();
   const now = 1_000_000;
   const env = { NO_COLOR: '1' };
@@ -183,6 +205,7 @@ test('runtime passes a context-matching quota cache to render and refresh', asyn
     fetchedAt: now - 1_000,
     weekly: { used: 25, limit: 100 },
     windows: [{ label: '5h', used: 31, limit: 100 }],
+    monthly: { total: { usedRatio: 0.6 }, code: { usedRatio: 0.2 } },
   };
   let refreshOptions = null;
   let gitTimeout = null;
@@ -197,7 +220,7 @@ test('runtime passes a context-matching quota cache to render and refresh', asyn
       managedPluginDisabled: () => false,
       readPayload: async () => payload(),
       captureRuntimeSnapshot: () => ({
-        hudConfig: {},
+        hudConfig: { showMonthlyQuota: true },
         configTomlText: configText,
         tuiTomlText: '',
         quota: cachedQuota,
@@ -221,6 +244,8 @@ test('runtime passes a context-matching quota cache to render and refresh', asyn
   // The matching cache is shown as current quota.
   assert.ok(result.line.includes('5h ███        31%'));
   assert.ok(result.line.includes('7d ██         25%'));
+  assert.match(result.line, /mo █+ +60%/);
+  assert.doesNotMatch(result.line, /\(kimi|code 20%/);
 });
 
 test('a [models."x".upgrade] subtable keeps provider attribution and the quota gate', async () => {

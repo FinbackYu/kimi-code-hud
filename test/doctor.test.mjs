@@ -922,7 +922,7 @@ test('bin --doctor --share masks personal paths', () => {
   assert.match(result.stdout, /path: \$KIMI_CODE_HOME/);
 });
 
-test('bin --help documents the doctor entry point', () => {
+test('bin --help documents the doctor entry point and monthly quota switch', () => {
   const result = spawnSync(process.execPath, [BIN, '--help'], {
     input: '',
     env: { ...process.env },
@@ -931,6 +931,7 @@ test('bin --help documents the doctor entry point', () => {
   assert.equal(result.status, 0);
   assert.match(result.stdout, /--doctor/);
   assert.match(result.stdout, /--share/);
+  assert.match(result.stdout, /KIMI_HUD_SHOW_MONTHLY_QUOTA=1/);
 });
 
 test('opencode-go usage windows: official target reports cache state; proxy hides by design', () => {
