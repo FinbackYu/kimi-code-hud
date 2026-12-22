@@ -8,6 +8,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Advance the audited compatibility baseline from Kimi Code 2.7.0 to 2.9.0
+  (396 target-side commits): stable-default fullscreen, worktree presentation,
+  durable `tools.settled` and additive turn fields retain the existing HUD
+  boundaries (`docs/upstream-2.9.0-review.md`).
+- Advance the audited compatibility baseline from Kimi Code 2.9.0 to 2.10.2
+  (402 target-side commits): preserve the 10-field status-line contract, cover
+  the Windows command-quoting host fix and the 68 → 64 manifest reduction, and
+  update effort-persistence guidance (`docs/upstream-2.10.2-review.md`).
 - Default three-window Kimi subscription plans to 5h/7d, with
   `showMonthlyQuota` / `KIMI_HUD_SHOW_MONTHLY_QUOTA=1` opting into mo;
   two-window 5h/mo plans keep both windows. Compact layout retains the selected

@@ -23,10 +23,10 @@ export { CONFIG_TOML_PATH };
  * with two provenance fields:
  *  - `confirmed` records whether the level is wire-verified (the journal, or
  *    a snapshot pinned from it); everything resolved from config.toml is
- *    provisional and renders muted until a wire row confirms it. Even an
- *    explicit `[thinking]` key stays provisional: the host does not persist
- *    the top effort tier, so config can silently lag the current choice and
- *    the HUD cannot tell a fresh config from a stale one.
+ *    provisional and renders muted until a wire row confirms it. Config holds
+ *    global defaults, not an authoritative session-start runtime field: the
+ *    active session freezes its effort at start while other sessions can
+ *    rewrite the global file.
  *  - `configBasis` is a digest of exactly the config.toml tables a level was
  *    resolved from ([thinking] plus the matched model table); it is `null`
  *    on wire-pinned snapshots. A config-derived snapshot is only as
@@ -80,9 +80,8 @@ function configBasis(thinking, modelTable) {
  * an always_thinking model can never resolve to 'off'.
  *
  * Returns `{ level, basis }`. Every level resolved here is provisional by
- * definition — including an explicit `[thinking].effort`, because the host
- * does not persist the top effort tier and a merge can leave a stale value
- * behind, so config.toml is never proof of the current choice. `basis`
+ * definition — including an explicit `[thinking].effort`, because global
+ * config is not proof of an active session's start-time choice. `basis`
  * digests the config tables behind the answer for snapshot staleness
  * checks.
  * @param {string} model payload model display string
