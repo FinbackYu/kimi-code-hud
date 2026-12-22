@@ -6,6 +6,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-22
+
 ### Changed
 
 - Advance the audited compatibility baseline from Kimi Code 2.7.0 to 2.9.0
@@ -801,7 +803,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Adopt and remove legacy unmarked SessionStart hook blocks without disturbing
   unrelated hook configuration.
 
-[Unreleased]: https://github.com/FinbackYu/kimi-code-hud/compare/v0.9.5...HEAD
+[Unreleased]: https://github.com/FinbackYu/kimi-code-hud/compare/v0.9.6...HEAD
+[0.9.6]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.6
 [0.9.5]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.5
 [0.9.4]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.4
 [0.9.3]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.3
