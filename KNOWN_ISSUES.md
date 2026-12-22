@@ -1,7 +1,7 @@
 # Known issues
 
 - Last verified: 2026-12-22
-- HUD behavior baseline: `v0.9.5` (`0649106`)
+- HUD behavior baseline: `v0.9.6` (`0a2f1e4`)
 - Kimi Code baseline: `2.10.2` (`817e5b32b960ccadee1bf0bbd5aea499bd9f4fed`)
 
 This file tracks open footer parity problems, information boundaries, and
