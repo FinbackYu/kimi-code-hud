@@ -1,7 +1,6 @@
 import path from 'node:path';
 
 import { formatGoalBadge } from './goal.mjs';
-import { SETTLE_LINGER_MS } from './metrics-constants.mjs';
 import { QUOTA_AGE, quotaAge } from './quota.mjs';
 
 const ESC = '\x1b[';
@@ -382,23 +381,12 @@ function speedSegment({ layout, metrics, color, now, C }) {
       ? formatElapsed(metrics.compactionMs)
       : null;
   // Frozen total of the last settled cascade (user prompt → everything wound
-  // down), dimmed, until the next live timer or a fresher compaction result
-  // takes the slot.
+  // down), held in the normal color until the next live timer or a fresher
+  // compaction result takes the slot.
   const genSettled =
     !generatedFor && !compacting && metrics && typeof metrics.genSettledMs === 'number'
       ? formatElapsed(metrics.genSettledMs)
       : null;
-  // Settle grace: for SETTLE_LINGER_MS after the cascade settles (or a
-  // compaction closes) the frozen figures are still the fresh answer to
-  // "how fast / how long", so they render in the normal color; only then do
-  // they fade to the muted post-settle dim. Figures without a settle
-  // instant (legacy state shapes) keep the muted dim.
-  const genLinger =
-    metrics && typeof metrics.genSettledAt === 'number' &&
-    now - metrics.genSettledAt <= SETTLE_LINGER_MS;
-  const compactedLinger =
-    metrics && typeof metrics.compactedAt === 'number' &&
-    now - metrics.compactedAt <= SETTLE_LINGER_MS;
   if (metrics && typeof metrics.tps === 'number') {
     const average = Math.round(metrics.tps);
     const paint = (text) => (
@@ -416,9 +404,7 @@ function speedSegment({ layout, metrics, color, now, C }) {
         : compacting
           ? `compacting ${compacting}`
           : genSettled
-            ? (genLinger
-              ? `gen ${genSettled}`
-              : colorize(color, C.muted, `gen ${genSettled}`))
+            ? `gen ${genSettled}`
             : null;
       return live ? `${paint(head)} ${live}` : paint(head);
     }
@@ -427,16 +413,8 @@ function speedSegment({ layout, metrics, color, now, C }) {
       : `⚡ ${average} t/s`;
     if (generatedFor) return `${paint(base)} · gen ${generatedFor}`;
     if (compacting) return `${paint(base)} · compacting ${compacting}`;
-    if (compacted) {
-      return `${paint(base)}${compactedLinger
-        ? ` · compacted ${compacted}`
-        : colorize(color, C.muted, ` · compacted ${compacted}`)}`;
-    }
-    if (genSettled) {
-      return `${paint(base)}${genLinger
-        ? ` · gen ${genSettled}`
-        : colorize(color, C.muted, ` · gen ${genSettled}`)}`;
-    }
+    if (compacted) return `${paint(base)} · compacted ${compacted}`;
+    if (genSettled) return `${paint(base)} · gen ${genSettled}`;
     const ttft = formatTtft(metrics.ttftMs);
     return paint(`${base}${ttft ? ` · TTFT ${ttft}` : ''}`);
   }
@@ -447,18 +425,10 @@ function speedSegment({ layout, metrics, color, now, C }) {
     return `⚡ gen ${generatedFor}${agents}`;
   }
   if (metrics && compacting) return `compacting ${compacting}`;
-  if (metrics && compacted && layout !== 'compact') {
-    return compactedLinger
-      ? `compacted ${compacted}`
-      : colorize(color, C.muted, `compacted ${compacted}`);
-  }
-  if (metrics && genSettled) {
-    return genLinger
-      ? `⚡ gen ${genSettled}`
-      : colorize(color, C.muted, `⚡ gen ${genSettled}`);
-  }
+  if (metrics && compacted && layout !== 'compact') return `compacted ${compacted}`;
+  if (metrics && genSettled) return `⚡ gen ${genSettled}`;
   const ttft = metrics ? formatTtft(metrics.ttftMs) : null;
-  return ttft ? `TTFT ${ttft}` : null;
+  return ttft ? `TTFT ${ttft}` : colorize(color, C.muted, '⚡ -- t/s');
 }
 
 /**
@@ -476,6 +446,12 @@ function fleetLabel(count, includesMain) {
   return `${count} ${count === 1 ? 'agent' : 'agents'}`;
 }
 
+/**
+ * Fixed-width 9-char cache slot: the placeholder `Cache --%`, two-column
+ * right-aligned percentages (`Cache  5%`) and two-digit values (`Cache 90%`)
+ * all measure 9 visible characters, so the segment never inserts, drops or
+ * changes width once rendered. Placeholder is muted to read as "no data yet".
+ */
 function cacheSegment({ metrics, color, C }) {
   const cache = metrics?.cache;
   if (
@@ -485,9 +461,10 @@ function cacheSegment({ metrics, color, C }) {
     cache.hitRate < 0 ||
     cache.hitRate > 1
   ) {
-    return null;
+    return colorize(color, C.muted, 'Cache --%');
   }
-  const text = `Cache ${Math.min(99, Math.round(cache.hitRate * 100))}%`;
+  const pct = String(Math.min(99, Math.round(cache.hitRate * 100))).padStart(2, ' ');
+  const text = `Cache ${pct}%`;
   return cache.stale === true ? colorize(color, C.muted, text) : text;
 }
 

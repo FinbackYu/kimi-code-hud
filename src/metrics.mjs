@@ -416,9 +416,8 @@ function finishMetrics(state, statePath, stateChanged, now, agentNames = null) {
  * so the renderer can label the head count "main+N" instead of letting it
  * pass as a pure subagent figure. A single active
  * agent keeps the hardened MIN_SAMPLES gate; an idle session falls back to
- * the last full-window median, which keeps the normal color for
- * `SETTLE_LINGER_MS` past the last turn end (the settle grace shared with
- * the frozen gen/compaction durations) and is flagged stale afterwards.
+ * the last full-window median, which keeps the normal color until the next
+ * live reading replaces it.
  * `turnStartedAt` anchors the
  * live timer at the user's latest prompt — only user-initiated prompt records
  * (origin user/skill_activation/plugin_command, or pre-origin legacy rows)
@@ -429,8 +428,8 @@ function finishMetrics(state, statePath, stateChanged, now, agentNames = null) {
  * frozen total surfaces as `genSettledMs` and holds the slot until the next
  * user prompt, unless a between-turns compaction closed later. The settle
  * instants (`genSettledAt` for the frozen gen span, `compactedAt` for the
- * finished compaction) let the renderer hold the normal color through the
- * settle grace before the frozen durations fade to the muted dim.
+ * finished compaction) record when those frozen figures closed and are
+ * rendered in the normal color alongside the idle last-median TPS.
  * `compactingSince`/`compactionMs` mirror the full_compaction journal: a
  * begin without a close anchors the live compaction timer (expires after
  * SAMPLE_WINDOW_MS when the close record was lost), and the finished

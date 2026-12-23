@@ -99,7 +99,7 @@ test('keeps only the newest five requests so a cache miss lowers the ratio', () 
   });
 });
 
-test('turn.prompt leaves a fresh ratio untouched without extending sample lifetime', () => {
+test('turn.prompt leaves the ratio untouched and dims once 30 minutes pass', () => {
   const state = makeState();
   applyCacheWireRow(state, stepEnd('1', usage()));
   applyCacheWireRow(state, prompt(NOW + 1000));
@@ -109,10 +109,15 @@ test('turn.prompt leaves a fresh ratio untouched without extending sample lifeti
     inputTokens: 500,
     stale: false,
   });
-  assert.equal(metric(state, NOW + CACHE_TTL_MS), null);
+  assert.deepEqual(metric(state, NOW + CACHE_TTL_MS), {
+    hitRate: 0.6,
+    readTokens: 300,
+    inputTokens: 500,
+    stale: true,
+  });
 });
 
-test('excludes expired samples even when fewer than five fresh samples remain', () => {
+test('keeps older samples in the ratio and stays fresh while the newest is under 30 minutes', () => {
   const state = makeState();
   applyCacheWireRow(state, stepEnd('old', usage({
     inputOther: 0,
@@ -127,20 +132,26 @@ test('excludes expired samples even when fewer than five fresh samples remain', 
 
   assert.equal(state.cache.samples.length, 2);
   assert.deepEqual(metric(state), {
-    hitRate: 0,
-    readTokens: 0,
-    inputTokens: 100,
+    hitRate: 0.5,
+    readTokens: 100,
+    inputTokens: 200,
     stale: false,
   });
 });
 
-test('expires samples exactly thirty minutes after their step', () => {
+test('dims exactly thirty minutes after the newest sample without hiding', () => {
   const state = makeState();
   applyCacheWireRow(state, stepEnd('1', usage()));
   const fresh = metric(state, NOW + CACHE_TTL_MS - 1);
   assert.equal(fresh.stale, false);
   assert.equal(fresh.hitRate, 0.6);
-  assert.equal(metric(state, NOW + CACHE_TTL_MS), null);
+  assert.deepEqual(metric(state, NOW + CACHE_TTL_MS), {
+    hitRate: 0.6,
+    readTokens: 300,
+    inputTokens: 500,
+    stale: true,
+  });
+  assert.equal(metric(state, NOW + 24 * 60 * 60 * 1000).stale, true);
 });
 
 test('an older message timestamp cannot move the freshness anchor backwards', () => {

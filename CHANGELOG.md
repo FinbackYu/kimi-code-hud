@@ -8,6 +8,20 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Always render the speed and Cache segments instead of omitting them when
+  empty: speed shows a muted `⚡ -- t/s` placeholder (natural text width, no
+  padding) and `Cache` holds a fixed 9-character width (`Cache --%` muted
+  placeholder before the first sample, `Cache  5%` / `Cache 90%` two-column
+  number field after). `Cache` never inserts, drops or changes width, so it
+  never shifts the quota columns to its right.
+- Keep settled throughput figures and `Cache N%` from fading away on idle:
+  the last median TPS, settled `gen` total and `compacted` duration no longer
+  dim after the 60-second settle grace and hold the normal color until a live
+  reading replaces them (warmup / model-switch provisional TPS still dims);
+  `Cache N%` now aggregates all five stored main-agent `step.end` samples
+  instead of dropping samples older than 30 minutes, staying visible and
+  rendering in the normal color under 30 minutes and muted gray from 30
+  minutes since the newest sample onward.
 - Follow upstream's retirement of the weekly `7d` Kimi subscription limit
   (verified live against `/usages` on 2026-12-23: `usages` serves only
   `limit_5h`, `limit_month_total` and `limit_month_code`): managed quota now

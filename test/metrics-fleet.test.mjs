@@ -433,10 +433,10 @@ test('getMetrics swarm mode keeps a main whose latest request postdates its tool
   assert.equal(m.mainSpeed, true);
 });
 
-test('getMetrics swarm mode with every subagent settled falls back to the stale main median', () => {
+test('getMetrics swarm mode with every subagent settled falls back to the main median', () => {
   // The swarm has wound down but not exited yet: all subagents settled, main
-  // still parked. The display falls back to main's dimmed last median
-  // instead of a live one-agent fleet figure.
+  // still parked. The display falls back to main's last median in the normal
+  // color instead of a live one-agent fleet figure.
   const { root, id, wires } = makeSession({ agents: ['main', 'agent-0'] });
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kimi-hud-state-'));
   const opts = { sessionsRoot: root, stateDir, now: FRESH_NOW };
@@ -459,7 +459,7 @@ test('getMetrics swarm mode with every subagent settled falls back to the stale 
   assert.equal(m.tpsAgents, 0);
   assert.equal(m.tpsTotal, null);
   assert.equal(m.tps, 100);
-  assert.equal(m.tpsStale, true);
+  assert.equal(m.tpsStale, false);
   assert.equal(m.mainActive, false);
 });
 
