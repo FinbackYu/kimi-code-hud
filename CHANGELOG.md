@@ -8,6 +8,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Follow upstream's retirement of the weekly `7d` Kimi subscription limit
+  (verified live against `/usages` on 2026-12-23: `usages` serves only
+  `limit_5h`, `limit_month_total` and `limit_month_code`): managed quota now
+  renders `5h` and `mo` together, showing `7d` only as a fallback when a
+  response reports weekly without monthly. Remove the window-selection
+  settings `quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` (introduced in 0.9.7) and
+  legacy `showMonthlyQuota` / `KIMI_HUD_SHOW_MONTHLY_QUOTA` (0.9.6); leftover
+  keys in `config.json` are silently ignored and old environment variables have
+  no effect. Cache schema v3 and quota TTL/stale thresholds are unchanged.
 - Advance the audited compatibility baseline from Kimi Code 2.10.2 to 2.11.0
   (250 target-side commits): retain the unchanged 10-field status-line and
   managed-quota contracts, cover the 64 → 66 manifest growth (`auto_review.*`)

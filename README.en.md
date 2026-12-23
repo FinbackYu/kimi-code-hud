@@ -24,7 +24,7 @@ In the Kimi Code TUI, run:
 - **Update**: run the install command again — the managed copy is replaced in place and the status line picks up the new version within ~1 second.
 
 ## Quota windows and mo bar colors
-Three-window `5h / 7d / mo` plans default to `5h/mo` (`quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` switches to `5h/7d` or `5h/7d/mo`). Short windows like `5h` keep their integer percentage plus reset countdown (`5h 25% ~2h18m`); `mo` replaces the long day countdown with a one-decimal percentage plus a pace delta, and uses **bar color** to show whether your current average burn rate will exhaust the monthly quota before reset:
+Kimi subscriptions have retired the weekly `7d` limit, so managed quota always shows `5h` and `mo` together (`7d` is only a fallback when a response reports a weekly window with no monthly window). `5h` keeps its percentage and reset countdown (e.g. `5h 25% ~2h18m`); `mo` replaces the long day countdown with a one-decimal percentage plus a pace delta, and uses **bar color** to show whether your current average burn rate will exhaust the monthly quota before reset:
 
 ![mo monthly bar pace color tiers](docs/media/mo-pace-levels.png)
 
@@ -56,7 +56,7 @@ Estimated days early = cycle length in days − days until exhaustion
 Scope and fallbacks:
 
 - **Bars only are tinted**: in normal layout `37.0%` keeps the default foreground and the `(±N.N%)` suffix stays muted gray. Compact layout has no bar, so its `mo` percentage reverts to absolute-usage coloring (<60% default / 60% to <85% yellow / ≥85% red). Managed `mo`, `mo code` and provider `mo` windows all behave this way.
-- **Unchanged windows**: `5h` and `7d` bars always color by absolute usage, and `mo` bars fall back to absolute usage colors (<60% green / <85% yellow / ≥85% red) when `resetAt` is unavailable. Stale data dims the whole window.
+- **Other windows**: `5h` bars (and fallback `7d` bars when no monthly window exists) always color by absolute usage, and `mo` bars fall back to absolute usage colors (<60% green / <85% yellow / ≥85% red) when `resetAt` is unavailable. Stale data dims the whole window.
 - **Extrapolation behavior**: early in the cycle, average-rate extrapolation is sensitive to short bursts (e.g. spending 1% of a month's quota in the first hour extrapolates to running out within days and turns deep red for a while). As more time elapses, bursts average out and the estimate stabilizes.
 
 ## Supported environments
@@ -79,12 +79,11 @@ The HUD keeps its own settings in `~/.kimi-code-hud/config.json` (JSON; unknown 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
 | `layout` | `"normal"` / `"compact"` | `normal` | Layout tier; lines wider than 200 visible characters degrade normal→compact automatically |
-| `quotaWindows` | `"5h/mo"` / `"5h/7d"` / `"5h/7d/mo"` | `"5h/mo"` | Which windows to show beside 5h on three-window plans; a missing selected window falls back to the available one, and two-window `5h / mo` plans always show both. Legacy `showMonthlyQuota` (`true`→`5h/mo`, `false`→`5h/7d`) is still honored |
 | `permissionNames` | `"official"` / `"short"` | `official` | Permission badge wording. `official` mirrors the host's 0.40+ display names (`[Always Ask]` / `[Ask When Needed]` / `[Never Ask]`); `short` keeps the compact badges (`[manual]` / `[yolo]` / `[auto]`). Unknown values fall back to the default |
 | `disabled` | `true` | (absent = enabled) | The disable flag. No need to edit it by hand |
 
 ```json
-{ "layout": "normal", "quotaWindows": "5h/mo", "permissionNames": "official" }
+{ "layout": "normal", "permissionNames": "official" }
 ```
 
 ### Environment variables
@@ -92,8 +91,6 @@ The HUD keeps its own settings in `~/.kimi-code-hud/config.json` (JSON; unknown 
 | Variable | Values | Meaning |
 |---|---|---|
 | `KIMI_HUD_LAYOUT` | `normal` / `compact` | Layout override; wins over the config file |
-| `KIMI_HUD_QUOTA_WINDOWS` | `5h/mo` / `5h/7d` / `5h/7d/mo` | Quota window selection on three-window plans; wins over the config file |
-| `KIMI_HUD_SHOW_MONTHLY_QUOTA` | `1` / `0` | Legacy switch (`1`→`5h/mo`, `0`→`5h/7d`), lower priority than `KIMI_HUD_QUOTA_WINDOWS` and `quotaWindows` |
 | `KIMI_HUD_PERMISSION_NAMES` | `official` / `short` | Permission badge wording override; wins over the config file |
 | `KIMI_HUD_THEME` | `dark` / `light` / `auto` | Pin the color theme; by default follows the top-level `theme` in `tui.toml` |
 | `NO_COLOR` / `KIMI_HUD_NO_COLOR` | presence | Disable all ANSI colors |
@@ -186,7 +183,7 @@ Manual troubleshooting: `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kim
 
 **No Cache segment?** It stays omitted while no complete `step.end` usage falls within the last 30 minutes. The first valid step is enough to show it; five samples are not required. The value is token-weighted over the newest five main-agent model steps inside that 30-minute window rather than cumulative session history. Older steps stop counting, and a new prompt does not revive them. After upgrades, a bounded restoration (at most 1 MiB of the wire tail) rebuilds the recent window once.
 
-**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: three-window `5h / 7d / mo` plans default to `5h/mo`, switchable via `quotaWindows` to `5h/7d` or all three `5h/7d/mo`, while two-window `5h / mo` plans always show both. Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. `mo` shows a one-decimal percentage plus a muted-gray pace delta (e.g. `mo 37.0% (-2.5%)`), and its bar color grades by estimated days of early exhaustion — full rules in [Quota windows and mo bar colors](#quota-windows-and-mo-bar-colors). Stale windows dim as a whole. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
+**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: the weekly `7d` limit has been retired for Kimi subscriptions, so quota always shows `5h` and `mo` together (falling back to `7d` only when no monthly window is reported). Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. `mo` shows a one-decimal percentage plus a muted-gray pace delta (e.g. `mo 37.0% (-2.5%)`), and its bar color grades by estimated days of early exhaustion — full rules in [Quota windows and mo bar colors](#quota-windows-and-mo-bar-colors). Stale windows dim as a whole. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
 
 **No provider balance or usage windows?** The HUD selects an adapter by the **official host of the provider's `base_url`**, not by the provider name: check the [support matrix](#provider-balance--usage) first, then confirm the credential — an `api_key`, or — on Kimi Code 2.0.1+ — an `api_key_env` naming a non-empty environment variable (mutually exclusive; the HUD re-reads the variable by name on every resolution and never stores or logs its value; an unset or empty variable stays hidden by design, with no fallback to another credential). Nothing renders before the first detached refresh lands; a 401/403 clears the old cache and hides, while transport failures back off. A balance and the local `Session Cost ≈` are independent: once the complete usage ledger is ready, cost can appear alone with a known currency even when the balance is unavailable. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-provider-usage <provider name>` silently and then inspect `~/.kimi-code-hud/provider-usage/`.
 

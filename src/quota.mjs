@@ -82,9 +82,9 @@ export const QUOTA_CACHE_VERSION = 3;
  * QUOTA_STALE_MARK_MS is one hour: long enough that an away-from-keyboard
  * gap never renders the marker, short enough that truly stale data is still
  * called out within one working session.
- * QUOTA_STALE_MAX_MS is one week, the longest horizon any returned window
- * (the weekly summary) can legitimately describe before its own reset, so a
- * cache older than that is always superseded rather than merely unrefreshed.
+ * QUOTA_STALE_MAX_MS is one week: a conservative staleness ceiling for caches
+ * left unrefreshed by an offline or broken scheduler, shorter than a monthly
+ * billing cycle, so a week-old cache is hidden rather than presented as current.
  * The future-skew allowance lets a small clock step forward (NTP correction)
  * not hide a just-written cache, while a large rollback turns the cache into
  * "needs refresh" instead of pinning it fresh forever.

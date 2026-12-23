@@ -60,11 +60,9 @@ Usage:
                                 format (HUD caches only, bounded)
   kimi-code-hud --help          show this help
 
-Config: ~/.kimi-code-hud/config.json  {"layout":"compact|normal","quotaWindows":"5h/mo"}
+Config: ~/.kimi-code-hud/config.json  {"layout":"compact|normal"}
 Env:    KIMI_CODE_HOME overrides ~/.kimi-code; KIMI_HUD_HOME overrides ~/.kimi-code-hud.
         KIMI_HUD_LAYOUT overrides config; NO_COLOR / KIMI_HUD_NO_COLOR disable colors.
-        KIMI_HUD_QUOTA_WINDOWS=5h/mo|5h/7d|5h/7d/mo picks companion windows (default 5h/mo;
-        legacy KIMI_HUD_SHOW_MONTHLY_QUOTA 1/0 maps to 5h/mo or 5h/7d).
         KIMI_HUD_THEME=dark|light pins the badge palette (default: tui.toml's
         theme, with auto resolved via COLORFGBG, falling back to dark).
 `;

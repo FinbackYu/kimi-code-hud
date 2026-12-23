@@ -24,7 +24,7 @@ Kimi Code CLI 的自定义底部状态栏（HUD）——零依赖 Node.js 脚本
 - **更新**：重跑一遍安装命令即原地更新，约 1 秒自动生效。
 
 ## 配额窗口与 mo 柱体色阶
-三档 `5h / 7d / mo` 套餐默认显示 `5h/mo`（`quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` 可切为 `5h/7d` 或 `5h/7d/mo`）。`5h` 等短窗口保留原有的百分比 + 重置倒计时（如 `5h 25% ~2h18m`）；`mo` 月额度把超长倒计时换成了「1 位小数用量 + 进度差值」，并让**柱体颜色**直接告诉你按当前平均速度用下去会不会提前见底：
+Kimi 订阅已取消 7d 周额度限制，托管配额固定同时显示 `5h` 和 `mo`（仅当接口未返回月度窗口、只剩周窗口时兜底显示 `7d`）。`5h` 保留百分比 + 重置倒计时（如 `5h 25% ~2h18m`）；`mo` 月额度用「1 位小数用量 + 进度差值」代替长倒计时，并让**柱体颜色**直接告诉你按当前平均速度用下去会不会提前见底：
 
 ![mo 月度配额柱体色阶](docs/media/mo-pace-levels.png)
 
@@ -56,7 +56,7 @@ Kimi Code CLI 的自定义底部状态栏（HUD）——零依赖 Node.js 脚本
 边界与适用范围：
 
 - **只有柱体上色**：普通布局的 `37.0%` 保持默认前景色、`(±N.N%)` 后缀保持暗灰；紧凑布局没有柱体，`mo` 百分比回到原绝对用量规则（<60% 默认色 / 60%~<85% 黄 / ≥85% 红）。托管 `mo`、`mo code` 和第三方 provider 的 `mo` 窗口一致生效。
-- **不受影响的窗口**：`5h` / `7d` 柱体始终按绝对用量着色；`mo` 在 `resetAt` 不可用时柱体也回落到绝对用量色（<60% 绿 / <85% 黄 / ≥85% 红）。数据过期（stale）时整段变暗。
+- **其他窗口**：`5h` 柱体（以及无月度窗口时兜底显示的 `7d` 柱体）始终按绝对用量着色；`mo` 在 `resetAt` 不可用时柱体也回落到绝对用量色（<60% 绿 / <85% 黄 / ≥85% 红）。数据过期（stale）时整段变暗。
 - **外推节奏**：平均烧速在周期刚开始的短时间里对集中消耗较敏感（例如重置后第 1 小时就用掉 1% 月额度，外推会得出几天内见底的结论，暂判深红）；随着已流逝时间拉长，短期波动被平均，颜色会趋于稳定。
 
 ## 支持环境
@@ -79,12 +79,11 @@ HUD 自有设置保存在 `~/.kimi-code-hud/config.json`（JSON；容忍未知�
 | 键 | 取值 | 默认 | 说明 |
 |---|---|---|---|
 | `layout` | `"normal"` / `"compact"` | `normal` | 布局档位；可见宽度超过 200 字符时自动 normal→compact 降级 |
-| `quotaWindows` | `"5h/mo"` / `"5h/7d"` / `"5h/7d/mo"` | `"5h/mo"` | 三档套餐在 5h 之外展示哪些窗口；套餐缺所选窗口时自动回落到已有的另一窗口，`5h / mo` 两档套餐始终显示两个窗口。旧键 `showMonthlyQuota`（`true`→`5h/mo`，`false`→`5h/7d`）仍兼容 |
 | `permissionNames` | `"official"` / `"short"` | `official` | 权限徽标措辞。`official` 跟随宿主 0.40+ 官方称呼（`[Always Ask]` / `[Ask When Needed]` / `[Never Ask]`）；`short` 保留旧短徽标（`[manual]` / `[yolo]` / `[auto]`）。非法值回落默认 |
 | `disabled` | `true` | （缺省即启用） | 禁用旗标；一般无需手改 |
 
 ```json
-{ "layout": "normal", "quotaWindows": "5h/mo", "permissionNames": "official" }
+{ "layout": "normal", "permissionNames": "official" }
 ```
 
 ### 环境变量
@@ -92,8 +91,6 @@ HUD 自有设置保存在 `~/.kimi-code-hud/config.json`（JSON；容忍未知�
 | 变量 | 取值 | 说明 |
 |---|---|---|
 | `KIMI_HUD_LAYOUT` | `normal` / `compact` | 布局覆盖，优先于配置文件 |
-| `KIMI_HUD_QUOTA_WINDOWS` | `5h/mo` / `5h/7d` / `5h/7d/mo` | 三档套餐配额窗口选择，优先于配置文件 |
-| `KIMI_HUD_SHOW_MONTHLY_QUOTA` | `1` / `0` | 旧兼容开关（`1`→`5h/mo`，`0`→`5h/7d`），优先级低于 `KIMI_HUD_QUOTA_WINDOWS` 与 `quotaWindows` |
 | `KIMI_HUD_PERMISSION_NAMES` | `official` / `short` | 权限徽标措辞覆盖，优先于配置文件 |
 | `KIMI_HUD_THEME` | `dark` / `light` / `auto` | 手动固定配色主题；缺省跟随 `tui.toml` 顶层的 `theme` |
 | `NO_COLOR` / `KIMI_HUD_NO_COLOR` | 设置即生效 | 禁用全部 ANSI 颜色 |
@@ -186,7 +183,7 @@ provider 余额 / 用量窗口按**该 provider 的 `base_url` 官方 host** 选
 
 **没有 Cache？** 最近 30 分钟内还没有任何完整 `step.end` 用量时整段省略；首个有效用量计入后即出现，无需攒满 5 次。数值按最近 5 次且位于最近 30 分钟内的主 agent 模型请求的输入 token 加权，不再累计整个会话；满 30 分钟的旧样本不再计入，新 prompt 也不会使其恢复。升级后旧状态会从 wire 尾巴（最多 1 MiB）一次性重建近期窗口。
 
-**没有配额段？** 先确认当前模型不是第三方 provider（`/provider` 接入的模型本就不显示配额，接口只覆盖托管订阅），并且其模型配置能明确解析到 `managed:kimi-code`；provider 未知时按安全边界失败关闭。managed 模型下，缓存首次生成前整段省略。0.43.1 的新响应使用 `usages` 中的比例字段；三档 `5h / 7d / mo` 套餐默认显示 `5h/mo`，可用 `quotaWindows` 切换为 `5h/7d` 或三档全显 `5h/7d/mo`，`5h / mo` 两档套餐始终同时显示。普通布局显示柱体，紧凑布局保留所选窗口并去掉柱体；mo 不展示 kimi/code 拆分。`mo` 窗口显示 1 位小数百分比与暗灰色进度差值后缀（如 `mo 37.0% (-2.5%)`），柱体颜色按预计提前耗尽天数分档，完整口径见 [配额窗口与 mo 柱体色阶](#配额窗口与-mo-柱体色阶)。stale 时整段一起变暗。升级会使旧配额缓存失效，首次成功刷新后恢复。可手动 `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` 后重试。
+**没有配额段？** 先确认当前模型不是第三方 provider（`/provider` 接入的模型本就不显示配额，接口只覆盖托管订阅），并且其模型配置能明确解析到 `managed:kimi-code`；provider 未知时按安全边界失败关闭。managed 模型下，缓存首次生成前整段省略。0.43.1 的新响应使用 `usages` 中的比例字段；Kimi 订阅已取消 7d 周限额，配额固定同时显示 `5h` 和 `mo`（仅在无月度窗口时兜底显示 `7d`）。普通布局显示柱体，紧凑布局保留所选窗口并去掉柱体；mo 不展示 kimi/code 拆分。`mo` 窗口显示 1 位小数百分比与暗灰色进度差值后缀（如 `mo 37.0% (-2.5%)`），柱体颜色按预计提前耗尽天数分档，完整口径见 [配额窗口与 mo 柱体色阶](#配额窗口与-mo-柱体色阶)。stale 时整段一起变暗。升级会使旧配额缓存失效，首次成功刷新后恢复。可手动 `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` 后重试。
 
 **没有 provider 余额或用量窗口？** HUD 按该 provider 的 `base_url` 官方 host 选择适配器，不看 provider 名：先对照 [Provider 余额与用量](#provider-余额与用量)的支持矩阵，确认 `base_url` 指向官方 host（代理、自建网关和仿冒域名不会命中），再确认凭证有效——`api_key`，或 Kimi Code 2.0.1+ 的 `api_key_env` 指向的非空环境变量（二者互斥；HUD 每次解析按变量名现读，密钥值不落盘、不进日志；变量未设置或为空时按安全设计隐藏，不回退到其他凭证）。首次后台刷新完成前不显示占位；401/403 会清掉旧缓存并静默隐藏，传输失败按退避重试。余额与本地 `Session Cost ≈` 是两条独立路径：完整用量 ledger 就绪后，即使余额不可用也可按已知币种单独显示成本。可静默运行 `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-provider-usage <provider 名>` 后检查 `~/.kimi-code-hud/provider-usage/`。
 

@@ -37,7 +37,7 @@ function quotaAt(weekly = null, windows = [{ label: '5h', used: 31, limit: 100, 
   return { fetchedAt: NOW - 30_000, weekly, windows };
 }
 
-test('three-window plan defaults to 5h/mo and supports 5h/7d or 5h/7d/mo without breakdown', () => {
+test('managed plans render 5h and monthly together, suppressing weekly when monthly exists', () => {
   const parsed = parseQuotaPayload({ usages: {
     limit_5h: { used_ratio: 0.25 },
     limit_7d: { used_ratio: 0.5 },
@@ -46,35 +46,25 @@ test('three-window plan defaults to 5h/mo and supports 5h/7d or 5h/7d/mo without
   } });
   for (const layout of ['normal', 'compact']) {
     const quota = { fetchedAt: NOW, ...parsed };
-    const [defaultLine] = renderHud(baseCtx({ layout, quota }));
-    assert.match(defaultLine, /5h (?:█+ +)?25%/);
-    assert.match(defaultLine, /mo (?:█+ +)?60\.0%/);
-    assert.doesNotMatch(defaultLine, /7d|\(kimi|code 20%/);
-
-    const [weeklyLine] = renderHud(baseCtx({ layout, quota, quotaWindows: '5h/7d' }));
-    assert.match(weeklyLine, /5h (?:█+ +)?25% · 7d (?:█+ +)?50%/);
-    assert.doesNotMatch(weeklyLine, /mo|code 20%/);
-
-    const [allLine] = renderHud(baseCtx({ layout, quota, quotaWindows: '5h/7d/mo' }));
-    assert.match(allLine, /5h (?:█+ +)?25% · 7d (?:█+ +)?50% · mo (?:█+ +)?60\.0%/);
-    assert.doesNotMatch(allLine, /\(kimi|code 20%|NaN|undefined/);
+    const [line] = renderHud(baseCtx({ layout, quota }));
+    assert.match(line, /5h (?:█+ +)?25%/);
+    assert.match(line, /mo (?:█+ +)?60\.0%/);
+    assert.doesNotMatch(line, /7d|\(kimi|code 20%/);
   }
 });
 
-test('5h + monthly plan keeps both windows across quotaWindows modes', () => {
+test('5h + monthly plan renders both without a weekly placeholder', () => {
   const parsed = parseQuotaPayload({ usages: {
     limit_5h: { used_ratio: 0.25 },
     limit_month_total: { used_ratio: 0.6 },
     limit_month_code: { used_ratio: 0.2 },
   } });
   for (const layout of ['normal', 'compact']) {
-    for (const quotaWindows of [undefined, '5h/mo', '5h/7d', '5h/7d/mo']) {
-      const [line] = renderHud(baseCtx({
-        layout, quota: { fetchedAt: NOW, ...parsed }, quotaWindows,
-      }));
-      assert.match(line, /5h (?:█+ +)?25% · mo (?:█+ +)?60\.0%/);
-      assert.doesNotMatch(line, /7d|\(kimi|code 20%/);
-    }
+    const [line] = renderHud(baseCtx({
+      layout, quota: { fetchedAt: NOW, ...parsed },
+    }));
+    assert.match(line, /5h (?:█+ +)?25% · mo (?:█+ +)?60\.0%/);
+    assert.doesNotMatch(line, /7d|\(kimi|code 20%/);
   }
 });
 
@@ -795,12 +785,11 @@ test('width defense downgrades normal -> compact', () => {
     payload: basePayload({ cwd: `/tmp/${longName}` }),
     metrics: { tps: 47, ttftMs: 1300, cache: CACHE_METRIC },
     quota: { fetchedAt: NOW, ...parsed },
-    quotaWindows: '5h/7d/mo',
   }));
   assert.ok(line.length <= 220); // compact tier guaranteed <= MAX_WIDTH
   assert.ok(!line.includes('kimi-code-hud')); // downgraded away from normal
   assert.ok(line.includes('Cache 92%')); // compact retains the percentage
-  assert.ok(line.endsWith(' │ 5h 25% · 7d 50% · mo 60.0%'));
+  assert.ok(line.endsWith(' │ 5h 25% · mo 60.0%'));
   assert.doesNotMatch(line, /\(kimi|code 20%/);
 });
 

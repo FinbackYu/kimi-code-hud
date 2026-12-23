@@ -16,7 +16,6 @@ import {
 } from '../src/provider-usage.mjs';
 import {
   captureRuntimeSnapshot,
-  quotaWindowsFromSnapshot,
 } from '../src/runtime-snapshot.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -93,40 +92,6 @@ test('runtime snapshot reads and parses the four per-frame sources', () => {
   assert.match(snapshot.configTomlText, /anthropic/);
   assert.match(snapshot.tuiTomlText, /light/);
   assert.equal(snapshot.quota.fetchedAt, 1);
-});
-
-test('quotaWindows preference defaults to 5h/mo with env, config and legacy switch precedence', () => {
-  assert.equal(quotaWindowsFromSnapshot(null, {}), '5h/mo');
-  assert.equal(quotaWindowsFromSnapshot({ hudConfig: {} }, {}), '5h/mo');
-  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { quotaWindows: '5h/7d' } }, {}), '5h/7d');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { quotaWindows: '5h/7d' } },
-    { KIMI_HUD_QUOTA_WINDOWS: '5h/7d/mo' },
-  ), '5h/7d/mo');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { quotaWindows: '5h/7d' } },
-    { KIMI_HUD_QUOTA_WINDOWS: 'bogus' },
-  ), '5h/7d');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { quotaWindows: '5h/7d' } },
-    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '0' },
-  ), '5h/7d');
-  // Legacy monthly switch mappings.
-  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: true } }, {}), '5h/mo');
-  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: false } }, {}), '5h/7d');
-  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: 'true' } }, {}), '5h/mo');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { showMonthlyQuota: false } },
-    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '1' },
-  ), '5h/mo');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { showMonthlyQuota: true } },
-    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '0' },
-  ), '5h/7d');
-  assert.equal(quotaWindowsFromSnapshot(
-    { hudConfig: { showMonthlyQuota: true } },
-    { KIMI_HUD_SHOW_MONTHLY_QUOTA: 'bogus' },
-  ), '5h/mo');
 });
 
 test('runtime snapshot skips the remaining sources once the deadline is spent', () => {
@@ -235,7 +200,8 @@ test('runtime passes context-matching quota and monthly preference to render and
       managedPluginDisabled: () => false,
       readPayload: async () => payload(),
       captureRuntimeSnapshot: () => ({
-        hudConfig: { quotaWindows: '5h/7d/mo' },
+        // Retired window-selection knobs in config.json are ignored.
+        hudConfig: { quotaWindows: '5h/7d', showMonthlyQuota: false },
         configTomlText: configText,
         tuiTomlText: '',
         quota: cachedQuota,
@@ -258,7 +224,7 @@ test('runtime passes context-matching quota and monthly preference to render and
   assert.ok(result.line.includes('git:(main*)'));
   // The matching cache is shown as current quota.
   assert.ok(result.line.includes('5h ███        31%'));
-  assert.ok(result.line.includes('7d ██         25%'));
+  assert.ok(!result.line.includes('7d'));
   assert.match(result.line, /mo █+ +60\.0%/);
   assert.doesNotMatch(result.line, /\(kimi|code 20%/);
 });
