@@ -6,6 +6,19 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Compute window TPS (solo reading and per-agent contribution to fleet speed)
+  as the token-weighted rate `Σ output tokens / Σ stream seconds` over the
+  newest ≤5 valid `step.end` samples within 10 minutes instead of the median of
+  per-step speeds. Long generations count in proportion to their share of
+  tokens and new samples pull the figure smoothly instead of jumping between
+  median values. The 250ms minimum stream filter, 2-minute sample-gap reset,
+  model-switch reset, and muted provisional reading below 3 samples are
+  unchanged (TTFT stays median). Windows containing pre-upgrade persisted
+  samples without token/duration fields fall back to the previous median
+  calculation until those samples roll out of the window.
+
 ## [0.9.8] - 2026-12-23
 
 ### Changed

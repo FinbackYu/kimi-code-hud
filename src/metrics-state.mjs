@@ -18,7 +18,7 @@ import {
   MIN_SAMPLES,
   SAMPLE_STATE_V,
 } from './metrics-constants.mjs';
-import { median } from './metrics-math.mjs';
+import { tokenWeightedRate } from './metrics-math.mjs';
 
 export const MIGRATED = Symbol('metrics-state-migrated');
 
@@ -96,9 +96,7 @@ function migrateFlatState(raw) {
     if (typeof raw.lastTtftMs === 'number') main.lastTtftMs = raw.lastTtftMs;
     if (typeof raw.lastSampleAt === 'number') main.lastSampleAt = raw.lastSampleAt;
     if (main.samples.length >= MIN_SAMPLES) {
-      main.lastMedian = median(
-        main.samples.slice(-MAX_SAMPLES).map((sample) => sample.v),
-      );
+      main.lastMedian = tokenWeightedRate(main.samples.slice(-MAX_SAMPLES));
     } else if (typeof raw.lastMedian === 'number') {
       main.lastMedian = raw.lastMedian;
     }
@@ -123,11 +121,10 @@ function migrateV6State(raw) {
   const entries = Object.entries(raw.agents || {});
   for (const [name, bucket] of entries) {
     const agent = normAgent({ ...bucket });
-    const values = agent.samples
+    const samples = agent.samples
       .filter((sample) => sample && typeof sample.v === 'number')
-      .slice(-MAX_SAMPLES)
-      .map((sample) => sample.v);
-    agent.lastMedian = values.length >= MIN_SAMPLES ? median(values) : null;
+      .slice(-MAX_SAMPLES);
+    agent.lastMedian = samples.length >= MIN_SAMPLES ? tokenWeightedRate(samples) : null;
     state.agents[name] = agent;
   }
   if (

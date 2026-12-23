@@ -7,7 +7,7 @@ import {
   MIN_STREAM_MS,
   TPS_TTL_MS,
 } from './metrics-constants.mjs';
-import { median } from './metrics-math.mjs';
+import { tokenWeightedRate } from './metrics-math.mjs';
 
 export function resetFleetWindows(state) {
   for (const agent of Object.values(state.agents || {})) {
@@ -101,14 +101,12 @@ export function applyThroughputRow(state, row, agent = 'main') {
   ) {
     bucket.samples = [];
   }
-  bucket.samples.push({ v: tps, t: rowTime });
+  bucket.samples.push({ v: tps, t: rowTime, o: output, ms: streamMs });
   if (bucket.samples.length > MAX_STORED_SAMPLES) {
     bucket.samples.splice(0, bucket.samples.length - MAX_STORED_SAMPLES);
   }
   bucket.lastSampleAt = rowTime;
   if (bucket.samples.length >= MIN_SAMPLES) {
-    bucket.lastMedian = median(
-      bucket.samples.slice(-MAX_SAMPLES).map((sample) => sample.v),
-    );
+    bucket.lastMedian = tokenWeightedRate(bucket.samples.slice(-MAX_SAMPLES));
   }
 }

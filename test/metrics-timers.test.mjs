@@ -8,6 +8,7 @@ import {
   processWireChunk,
 } from '../src/metrics.mjs';
 import { summarizeMetrics } from '../src/metrics-summary.mjs';
+import { tokenWeightedRate } from '../src/metrics-math.mjs';
 import { emptyAgent } from '../src/metrics-agent.mjs';
 import {
   EVENT_TIME,
@@ -447,4 +448,78 @@ test('getMetrics v8 backfill recovers an in-flight compaction', () => {
   assert.equal(m.compactingSince, EVENT_TIME);
   const state = JSON.parse(fs.readFileSync(path.join(stateDir, `metrics-${id}.json`), 'utf8'));
   assert.equal(state.backfillScanV, 10);
+});
+
+test('tokenWeightedRate weights by output tokens and keeps legacy samples in fallback', () => {
+  assert.equal(tokenWeightedRate([]), null);
+  const longReplyDominates = [
+    { v: 40, o: 20, ms: 500, t: 1 },
+    { v: 200, o: 1800, ms: 9000, t: 2 },
+    { v: 40, o: 20, ms: 500, t: 3 },
+  ];
+  // Token-weighted: 1840 tokens / 10s = 184 t/s (per-step median would be 40).
+  assert.equal(tokenWeightedRate(longReplyDominates), 184);
+  assert.equal(tokenWeightedRate([
+    { v: 10, t: 1 }, { v: 50, t: 2 }, { v: 30, t: 3 },
+  ]), 30);
+  // Transitional window mixing pre-upgrade samples falls back to full median.
+  assert.equal(tokenWeightedRate([
+    { v: 10, t: 1 }, { v: 50, o: 50, ms: 1000, t: 2 }, { v: 30, t: 3 },
+  ]), 30);
+});
+
+test('summarizeMetrics pulls solo TPS smoothly by stream-time share instead of median plateaus', () => {
+  const makeStateWith = (samples) => ({
+    ...makeMetricsState(),
+    agents: {
+      main: {
+        ...emptyAgent(),
+        lastTurnEndAt: samples[samples.length - 1].t,
+        lastSampleAt: samples[samples.length - 1].t,
+        lastMedian: 100,
+        samples,
+      },
+    },
+  });
+  const now = EVENT_TIME + 60_000;
+  const full = makeStateWith([
+    { v: 100, o: 100, ms: 1000, t: EVENT_TIME + 10_000 },
+    { v: 100, o: 100, ms: 1000, t: EVENT_TIME + 15_000 },
+    { v: 100, o: 100, ms: 1000, t: EVENT_TIME + 20_000 },
+    { v: 200, o: 1200, ms: 6000, t: EVENT_TIME + 25_000 },
+  ]);
+  const m = summarizeMetrics(full, { now }).metrics;
+  assert.equal(m.activeAgents, 1);
+  assert.ok(Math.abs(m.tps - 1500 / 9) < 1e-9);
+  assert.equal(m.tpsStale, false);
+
+  const warming = makeStateWith([
+    { v: 20, o: 20, ms: 1000, t: EVENT_TIME + 10_000 },
+    { v: 180, o: 180, ms: 1000, t: EVENT_TIME + 20_000 },
+  ]);
+  const warm = summarizeMetrics(warming, { now }).metrics;
+  assert.equal(warm.tps, 100);
+  assert.equal(warm.tpsStale, true);
+});
+
+test('getMetrics computes persisted last window rate from token-weighted samples', () => {
+  const { root, id, wirePath } = makeWireSession();
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kimi-hud-state-'));
+  const opts = { sessionsRoot: root, stateDir, now: FRESH_NOW };
+  fs.writeFileSync(
+    wirePath,
+    [
+      stepEnd({ output: 20, streamMs: 500, time: EVENT_TIME + 1000, finishReason: 'tool_use' }),
+      stepEnd({ output: 1800, streamMs: 9000, time: EVENT_TIME + 10_500, finishReason: 'tool_use' }),
+      stepEnd({ output: 20, streamMs: 500, time: EVENT_TIME + 11_000, finishReason: 'end_turn' }),
+    ].map((s) => s.trim()).join('\n') + '\n',
+  );
+  const m = getMetrics(id, opts);
+  assert.equal(m.tps, 184);
+  assert.equal(m.tpsStale, false);
+  const state = JSON.parse(fs.readFileSync(path.join(stateDir, `metrics-${id}.json`), 'utf8'));
+  assert.deepEqual(
+    state.agents.main.samples.map((s) => [s.o, s.ms]),
+    [[20, 500], [1800, 9000], [20, 500]],
+  );
 });
