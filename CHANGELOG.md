@@ -6,6 +6,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-23
+
 ### Changed
 
 - Default three-window Kimi subscription plans back to `5h/mo` via a new
@@ -816,7 +818,8 @@ The project follows [Semantic Versioning](https://semver.org/).
 - Adopt and remove legacy unmarked SessionStart hook blocks without disturbing
   unrelated hook configuration.
 
-[Unreleased]: https://github.com/FinbackYu/kimi-code-hud/compare/v0.9.6...HEAD
+[Unreleased]: https://github.com/FinbackYu/kimi-code-hud/compare/v0.9.7...HEAD
+[0.9.7]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.7
 [0.9.6]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.6
 [0.9.5]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.5
 [0.9.4]: https://github.com/FinbackYu/kimi-code-hud/releases/tag/v0.9.4
