@@ -2,17 +2,19 @@
 
 - Last verified: 2026-12-23
 - HUD behavior baseline: `v0.9.7` (`6e1d1e8`)
-- Kimi Code baseline: `2.10.2` (`817e5b32b960ccadee1bf0bbd5aea499bd9f4fed`)
-- Release status (2026-12-22): 2.10.2 is the audited source/fixture baseline,
-  covering 2.10.0, 2.10.1 and 2.10.2. The 2.9.0 → 2.10.2 range is non-linear:
-  402 target-side commits / 4,096 changed files (+267,141/−196,656), with 9
-  previous-only commits around merge-base `262d0ce4`. The 10-field status-line
-  payload, 300ms runner and footer ownership remain; Windows adds host-side
-  quoting for custom commands. The manifest drops 68 → 64 with four
-  `token_counting.*` removals that the HUD never consumed. Managed quota fields
-  and provider identity survive the oauth → account package move. See
-  [docs/upstream-2.10.2-review.md](docs/upstream-2.10.2-review.md). No real
-  2.10.2 TUI session was captured. KI-20's real host acceptance, KI-8's
+- Kimi Code baseline: `2.11.0` (`5ee2c92e37516b7cb4dbc3315d1e6de9959caee2`)
+- Release status (2026-12-23): 2.11.0 is the audited source/fixture baseline.
+  The 2.10.2 → 2.11.0 range is non-linear: 250 target-side commits / 2,508
+  changed files (+222,067/−95,538), with 18 previous-only commits around
+  merge-base `7746f840`. The 10-field status-line payload, 300ms runner and
+  footer ownership are byte-identical. The persisted manifest grows 64 → 66
+  with the opt-in experimental `auto_review.*` pair that HUD reducers ignore.
+  `turn.prompt` now lands when the first step starts rather than at turn start,
+  and starting-blocked turns emit `turn.ended` (`reason: "blocked"` or
+  `"failed"`) without a preceding `turn.prompt`. Managed quota fields and
+  `managed:kimi-code` attribution remain unchanged. See
+  [docs/upstream-2.11.0-review.md](docs/upstream-2.11.0-review.md). No real
+  2.11.0 TUI session was captured. KI-20's real host acceptance, KI-8's
   current-version live fullscreen matrix, a real remote environment, and a real
   managed-account / DeepSeek smoke remain unverified.
 
@@ -24,16 +26,16 @@ Open parity gaps and their acceptance criteria live in
 Upstream references are pinned to the audited commit so a later `main` change
 cannot silently change the baseline:
 
-- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/components/chrome/footer.ts)
-- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/utils/status-line-command.ts)
-- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/utils/git/git-status.ts)
-- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/packages/agent-core-v2/docs/wire-manifest.d.ts) — 64 types in the released 2.10.2 manifest
-- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/817e5b32b960ccadee1bf0bbd5aea499bd9f4fed/apps/kimi-code/src/tui/commands/registry.ts)
+- [footer slots and rendering](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/apps/kimi-code/src/tui/components/chrome/footer.ts)
+- [`status_line.command` payload](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/apps/kimi-code/src/tui/utils/status-line-command.ts)
+- [Git status model](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/apps/kimi-code/src/utils/git/git-status.ts)
+- [Event2 persisted record manifest (not the complete wire journal)](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/agent-core-v2/docs/wire-manifest.d.ts) — 66 types in the released 2.11.0 manifest
+- [built-in slash-command registry](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/apps/kimi-code/src/tui/commands/registry.ts)
 
-Per-release baseline audit history (0.32.0 → 2.10.2, including the #3970
+Per-release baseline audit history (0.32.0 → 2.11.0, including the #3970
 prep) lives in
 [docs/capabilities-archive.md](docs/capabilities-archive.md). The sections
-below describe the current contract against the pinned 2.10.2 baseline; new
+below describe the current contract against the pinned 2.11.0 baseline; new
 release audits are appended to the archive instead of growing this file.
 
 ## Footer coverage
@@ -43,7 +45,7 @@ an intentional presentation choice; **degraded** loses useful upstream detail;
 **missing** is an open parity gap; **host-owned** remains on footer line 2 and
 does not need to be redrawn by the command.
 
-| Official line-1 slot or state | Upstream 2.10.2 | HUD reviewed branch | Status |
+| Official line-1 slot or state | Upstream 2.11.0 | HUD reviewed branch | Status |
 |---|---|---|---|
 | permission mode | `manual` has no badge; official naming "Always Ask" / "Ask When Needed" / "Never Ask"; `auto` / `yolo` use the warning color; Never Ask still waits for Plan-mode plan review | Reads `permissionMode`; always shows a badge with the official labels by default (`short` opt-out), paints `[Never Ask]` red and `[Always Ask]` faded blue | covered, presentation variant |
 | plan mode | `plan` in the mode slot; only the user can enter Plan mode, and every plan waits for review | Reads `planMode` | covered, presentation variant |
@@ -61,7 +63,7 @@ does not need to be redrawn by the command.
 | Context and transient hint | context percentage and exact current/max tokens; transient hint at left | still rendered by the host on line 2 | host-owned, preserved; the reported value follows `[token_counting]` strategy |
 
 The two task rows share one implementation area (`src/metrics-tasks.mjs`).
-Kimi Code 2.9.0 through 2.10.2 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
+Kimi Code 2.9.0 through 2.11.0 no longer writes the `tasks/<taskId>.json` lifecycle sidecars;
 the durable `task.started` / `task.terminated` Ops retain their schema and cover
 current hosts, while the bounded sidecar reader remains a legacy fallback.
 They are not inferred from `metrics.activeAgents`: that value includes the
@@ -72,7 +74,7 @@ main agent and means "recently generating or holding an LLM request", not
 
 The HUD is observational: once installed and enabled, it reacts to Kimi Code
 state and does not define its own slash commands. The slash commands below are
-built into Kimi Code 2.10.2. HUD installation, configuration, and lifecycle
+built into Kimi Code 2.11.0. HUD installation, configuration, and lifecycle
 commands are documented in [README.md](README.md#安装) and
 [README.en.md](README.en.md#install).
 
@@ -215,6 +217,35 @@ active-chain boundary is tracked in
 
 The released-source comparison, parity searches and remaining boundaries live
 in [docs/upstream-2.10.2-review.md](docs/upstream-2.10.2-review.md).
+
+## 2.11.0 manifest, wire timing and source layout
+
+- `status-line-command.ts`, `footer.ts`, `tui/config.ts` and `git-status.ts`
+  have zero range diff from 2.10.2. The 10-field payload, 300ms host runner,
+  first-line / 65,536-byte capture and line-1/line-2 ownership are unchanged.
+- The persisted manifest grows 64 → 66 with `auto_review.ancestry_recorded` and
+  `auto_review.decision` (experimental `auto_review` tool approval review, off
+  by default). HUD folds both as no-ops; `test/fixtures/wire-events-2.11.0.jsonl`
+  and its stripped baseline lock that contract.
+- `LoopJournal` now writes `turn.prompt` lazily at the first `step.started`
+  (or appended message) instead of `turn.started`, and omits it for turns
+  blocked before starting. Those blocked turns still emit `turn.ended` with
+  additive `promptIds` and an `error` payload (`reason: "blocked"`, or
+  `"failed"` when the block cause is not a plain block). HUD turn timers anchor
+  at `turn.prompt` and close on `turn.ended`, so the user clock starts at first
+  step start for 2.11.0 sessions and still closes cleanly on blocked endings.
+- `taskOps.ts`, task `types.ts`/`persist.ts`, `mirrorAgentRun.ts`, `agentTool.ts`
+  and plugin `manifest.ts` move under `src/features/...` (taskOps and plugin
+  manifest are content-identical renames). HUD reads `wire.jsonl` and
+  `task.started`/`task.terminated` payloads rather than upstream source paths;
+  `ProcessTaskInfo.outputMayGrow` is additive and ignored. Task metadata
+  sidecars `tasks/<taskId>.json` remain unwritten (only `output.log` bodies).
+- Managed usage stays in `packages/account/src/managed-usage.ts` with the same
+  region URLs, ratio fields and `managed:kimi-code` identity. Quota reset cards
+  and multi-candidate `[secondary_model]` are host features outside HUD output.
+
+Full range evidence, parity searches and live-verification gaps are in
+[docs/upstream-2.11.0-review.md](docs/upstream-2.11.0-review.md).
 
 ## Token meanings
 

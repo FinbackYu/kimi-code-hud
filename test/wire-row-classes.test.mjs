@@ -809,6 +809,71 @@ const SCENARIOS = [
       assert.doesNotMatch(rendered.join('\n'), /MUST_NOT_RENDER_290_/);
     },
   },
+  {
+    /**
+     * Kimi Code 2.11.0 grows the persisted manifest 64 → 66 with the opt-in
+     * experimental auto_review records, makes prompt.steered.activePromptId
+     * optional, and adds turn.ended.promptIds plus error text on blocked
+     * turn endings (journal skips turn.prompt before a turn starts stepping).
+     * The HUD has no auto-review or steer projection; promptIds and the block
+     * error text must stay out of every projection while turn.ended itself
+     * still settles the main turn clock in both fixture and baseline.
+     */
+    label: '2.11.0 auto-review and additive prompt/turn fields',
+    fixture: 'wire-events-2.11.0.jsonl',
+    fixtureTitle: 'fixture covers the 2.11.0 manifest delta and additive steer/turn fields',
+    fold: 'equivalence',
+    foldRows: 'all',
+    foldTitle: 'processWireChunk ignores 2.11.0 review/steer payloads and turn promptIds',
+    baselineTitle: '2.11.0 additions preserve metrics, persisted state and render parity',
+    rowsUnder(wireText) {
+      return wireText.split('\n').filter(
+        (line) => line && /"type":"(?:auto_review\.[^"]+|prompt\.steered|turn\.ended)"/.test(line),
+      );
+    },
+    baseline(wireText) {
+      return wireText
+        .split('\n')
+        .filter(
+          (line) => line && !/"type":"(?:auto_review\.[^"]+|prompt\.steered)"/.test(line),
+        )
+        .map((line) => {
+          const row = JSON.parse(line);
+          if (row.type === 'turn.ended') {
+            const { error, promptIds, ...rest } = row;
+            return JSON.stringify(rest);
+          }
+          return line;
+        })
+        .join('\n') + '\n';
+    },
+    fixtureChecks(wireText, baselineText) {
+      const rows = this.rowsUnder(wireText).map((line) => JSON.parse(line));
+      assert.deepEqual(rows.map((row) => row.type), [
+        'auto_review.ancestry_recorded',
+        'auto_review.decision',
+        'prompt.steered',
+        'turn.ended',
+      ]);
+      assert.equal(rows[1].decision, 'deny');
+      assert.equal(rows[1].reason, 'MUST_NOT_RENDER_211_REASON');
+      assert.equal(rows[2].activePromptId, undefined);
+      assert.equal(rows[3].reason, 'blocked');
+      assert.deepEqual(rows[3].promptIds, ['prompt-211']);
+      assert.equal(rows[3].error.message, 'MUST_NOT_RENDER_211_BLOCK');
+      assert.ok(baselineText.startsWith(REFERENCE));
+      assert.doesNotMatch(baselineText, /auto_review|prompt\.steered|promptIds|MUST_NOT_RENDER_211_/);
+      assert.doesNotMatch(wireText, SENSITIVE_PATTERN);
+      assert.doesNotMatch(wireText, /"input"\s*:/);
+    },
+    baselineReadings(metrics) {
+      assert.equal(metrics.tps, 30);
+      assert.equal(metrics.turnStartedAt, null);
+    },
+    renderChecks(rendered) {
+      assert.doesNotMatch(rendered.join('\n'), /MUST_NOT_RENDER_211_/);
+    },
+  },
 ];
 
 const readFixture = (scenario) => fs.readFileSync(path.join(FIXTURES, scenario.fixture), 'utf8');
@@ -945,6 +1010,26 @@ test('terminal step.end rows do not close a subagent turn; end_turn still does',
   processWireChunk(withoutEndTurn, endTurnLine + '\n', 'sub');
   assert.deepEqual(withEndTurn, withoutEndTurn);
   assert.equal(withEndTurn.agents.sub.lastTurnEndAt, 1785456007500);
+});
+
+// --- 2.11.0 additive records and blocked turn endings -------------------------
+
+test('2.11.0 review/steer rows fold as no-ops and blocked turn.ended closes the main turn', () => {
+  const scenario = SCENARIOS.find(
+    (entry) => entry.label === '2.11.0 auto-review and additive prompt/turn fields',
+  );
+  const rows = scenario.rowsUnder(readFixture(scenario)).map((line) => JSON.parse(line));
+  const noopRows = rows.filter((row) => row.type !== 'turn.ended');
+
+  const state = freshState();
+  processWireChunk(state, '{"type":"other"}\n');
+  const before = structuredClone(state);
+  assert.doesNotThrow(() => processWireChunk(state, noopRows.map((row) => JSON.stringify(row)).join('\n') + '\n'));
+  assert.deepEqual(state, before);
+
+  const turnEnd = rows.find((row) => row.type === 'turn.ended');
+  processWireChunk(state, JSON.stringify(turnEnd) + '\n');
+  assert.equal(state.agents.main.lastTurnEndAt, turnEnd.time);
 });
 
 // --- agentId fixture sanitization ---

@@ -779,3 +779,32 @@ Baseline delta (2.9.0 → 2.10.2), reviewed 2026-12-22:
   The Beta `tui_dom` renderer remains opt-in and without live HUD acceptance.
 - No real 2.10.2 TUI, remote, managed-account/DeepSeek or KI-20 acceptance is
   claimed by this source/fixture baseline.
+
+Baseline delta (2.10.2 → 2.11.0), reviewed 2026-12-23:
+
+- Target: lightweight `@moonshot-ai/kimi-code@2.11.0` pointing directly at
+  commit `5ee2c92e37516b7cb4dbc3315d1e6de9959caee2` (GPG-signed GitHub commit;
+  published 2026-12-23 10:10:57 UTC; npm `latest` 2.11.0). Previous is annotated
+  `@moonshot-ai/kimi-code@2.10.2` (tag object
+  `97bc59ba9cf9a793316cfe63083df98bc2758b2f`, peeled `817e5b32...`).
+  The range is non-linear: merge-base `7746f84066c5d6bf53b9c0115d4ff1bb1dc916ec`,
+  250 target-side commits and 18 previous-only commits. The endpoint diff has
+  2,508 changed files (+222,067/−95,538). [Full review](upstream-2.11.0-review.md).
+- `status-line-command.ts`, `footer.ts`, `tui/config.ts`, `git-status.ts` and
+  managed usage have zero range diff. The 10-field payload, 300ms runner,
+  first-line / 64 KiB capture and footer line ownership stay byte-identical.
+- The persisted manifest grows 64 → 66 with `auto_review.ancestry_recorded`
+  and `auto_review.decision`; `prompt.steered.activePromptId` becomes optional
+  and `turn.ended` gains optional `promptIds`. New fixture
+  `wire-events-2.11.0.jsonl` proves no-op folding for `auto_review.*` and steer
+  rows, parity after stripping additive `turn.ended` fields, and normal turn
+  settlement on blocked `turn.ended`.
+- `LoopJournal` defers `turn.prompt` to the first `step.started` (or appended
+  message) and skips it for turns blocked before starting. HUD `turnStartedAt`
+  consequently anchors at first step start on 2.11.0 wires; TTFT is unaffected.
+- Task/subagent/plugin owner files move under `src/features/...` without wire
+  payload changes; `ProcessTaskInfo.outputMayGrow` is additive. Task metadata
+  sidecars remain absent. Managed usage remains under `packages/account` with
+  unchanged URLs, ratio windows and `managed:kimi-code` provider identity.
+- No real 2.11.0 TUI, fullscreen/Beta renderer, remote, managed-account/DeepSeek
+  or KI-20 acceptance is claimed by this source/fixture baseline.
