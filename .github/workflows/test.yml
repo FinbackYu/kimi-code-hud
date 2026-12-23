@@ -1,7 +1,14 @@
 name: test
 
+# Dedup push/pull_request triggers on PR branches: pushing to a branch with an
+# open PR must only run the pull_request matrix (an unfiltered push also fired
+# a full second matrix, doubling macOS runner jobs and queue stalls). Direct
+# pushes to main / upstream prep branches and version tags still run on push;
+# pull_request stays unfiltered so PRs based on upstream/<version>-prep keep CI.
 on:
   push:
+    branches: [main, 'upstream/**']
+    tags: ['v*']
   pull_request:
 
 # Read-only CI: no job needs write access to the repository.
