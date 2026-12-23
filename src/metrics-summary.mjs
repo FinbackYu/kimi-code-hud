@@ -6,7 +6,6 @@ import {
   MAX_SAMPLES,
   MIN_SAMPLES,
   SAMPLE_WINDOW_MS,
-  SETTLE_LINGER_MS,
   TPS_TTL_MS,
 } from './metrics-constants.mjs';
 import { median } from './metrics-math.mjs';
@@ -141,17 +140,10 @@ export function summarizeMetrics(state, { now = Date.now(), agentNames = null } 
     const mainMedian = mainBucket?.lastMedian ?? null;
     if (mainMedian !== null) {
       tps = mainMedian;
-      // Settle grace: the moment the fleet empties, the last median is still
-      // the figure the user just watched being produced, so it keeps the
-      // normal color for SETTLE_LINGER_MS past the turn end before fading
-      // into the muted stale reading. Only this idle-fleet fallback is
-      // softened — provisional and insufficient-sample staleness keep their
-      // semantics (a stale figure is never presented as live data).
-      const settledAt = mainBucket.lastTurnEndAt;
-      tpsStale = !(
-        typeof settledAt === 'number' &&
-        now - settledAt <= SETTLE_LINGER_MS
-      );
+      // Idle-fleet fallback: the last completed cascade's median stays in
+      // the normal color for as long as it holds the slot. Provisional and
+      // insufficient-sample readings keep their tpsStale dim.
+      tpsStale = false;
     }
     ttftMs = mainBucket?.lastTtftMs ?? null;
   }
@@ -184,9 +176,6 @@ export function summarizeMetrics(state, { now = Date.now(), agentNames = null } 
       (main.lastCompactionEndAt === null ||
         main.lastTurnEndAt >= main.lastCompactionEndAt)
     ) {
-      // The turn end is the settle instant: the renderer uses it to hold the
-      // normal color through the SETTLE_LINGER_MS grace before the frozen
-      // duration fades to the muted post-settle dim.
       genSettledAt = main.lastTurnEndAt;
       genSettledMs = main.lastTurnEndAt - main.lastUserPromptAt;
     }

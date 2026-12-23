@@ -97,7 +97,7 @@ window.HUD_STATES = [
     "group": "速度槽位",
     "label": "压缩完成 · compacted 8s",
     "note": "暗灰驻留，直到下一条 prompt 被 gen 取代（v0.5.0）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s<span style=\"color:rgb(147,153,178)\">&nbsp;·&nbsp;compacted&nbsp;8s</span>&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;compacted&nbsp;8s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
   },
   {
     "id": "mo-pace-ok",
@@ -145,8 +145,8 @@ window.HUD_STATES = [
     "id": "quota-crit",
     "group": "配额水位",
     "label": "5h 配额 93% · 红条",
-    "note": "≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（muted 驻留，60s 亮窗已过）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s<span style=\"color:rgb(147,153,178)\">&nbsp;·&nbsp;gen&nbsp;5m32s</span>&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(243,139,168)\">█████████</span><span style=\"background:rgb(69,71,90)\">&nbsp;</span>&nbsp;93%&nbsp;~21m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
+    "note": "≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（正常亮度驻留，不再随空闲变灰）",
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;gen&nbsp;5m32s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(243,139,168)\">█████████</span><span style=\"background:rgb(69,71,90)\">&nbsp;</span>&nbsp;93%&nbsp;~21m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
   },
   {
     "id": "quota-reset",
@@ -180,15 +180,15 @@ window.HUD_STATES = [
     "id": "quota-crit@yolo",
     "group": "配额水位",
     "label": "5h 配额 93% · 红条",
-    "note": "≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（muted 驻留，60s 亮窗已过）",
-    "html": "<span style=\"color:rgb(250,179,135)\">[yolo]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s<span style=\"color:rgb(147,153,178)\">&nbsp;·&nbsp;gen&nbsp;5m32s</span>&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
+    "note": "≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（正常亮度驻留，不再随空闲变灰）",
+    "html": "<span style=\"color:rgb(250,179,135)\">[yolo]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;gen&nbsp;5m32s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
   },
   {
     "id": "compacted@yolo",
     "group": "速度槽位",
     "label": "压缩完成 · compacted 8s",
     "note": "暗灰驻留，直到下一条 prompt 被 gen 取代（v0.5.0）",
-    "html": "<span style=\"color:rgb(250,179,135)\">[yolo]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s<span style=\"color:rgb(147,153,178)\">&nbsp;·&nbsp;compacted&nbsp;8s</span>&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
+    "html": "<span style=\"color:rgb(250,179,135)\">[yolo]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;compacted&nbsp;8s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
   },
   {
     "id": "tower@yolo",

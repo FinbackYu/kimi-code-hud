@@ -62,10 +62,10 @@ function noteMessage(cache, time) {
 }
 
 /**
- * Fold one wire row into the recent cache window. Each timestamped, complete
+ * Fold one wire row into the recent cache samples. Each timestamped, complete
  * step.end keeps one token-weighted sample; usage.record is deliberately
  * ignored because it duplicates the step.end usage. Prompts only refresh the
- * message anchor and never make an expired sample eligible again.
+ * message anchor and never reset the 30-minute dim clock on the samples.
  * @param {object} state mutated in place
  * @param {object} row parsed wire.jsonl line
  */
@@ -102,18 +102,17 @@ export function applyCacheWireRow(state, row) {
 }
 
 /**
- * Return the token-weighted metric for the newest requests inside the cache
- * TTL, or null when no fresh positive input has been counted. A fresh window
- * with fewer than CACHE_MAX_SAMPLES samples still produces a metric.
+ * Return the token-weighted metric over the newest CACHE_MAX_SAMPLES requests,
+ * or null when none carry positive input. Samples are never evicted by age:
+ * once the newest sample is at least CACHE_TTL_MS old the metric is flagged
+ * `stale` so the renderer dims it rather than dropping the segment.
  * @param {object} state
  * @param {number} [now]
  * @returns {{hitRate: number, readTokens: number, inputTokens: number, stale: boolean}|null}
  */
 export function cacheMetricFromState(state, now = Date.now()) {
   ensureCacheState(state);
-  const samples = validTimestamp(now)
-    ? state.cache.samples.filter((sample) => now - sample.time < CACHE_TTL_MS)
-    : [];
+  const samples = state.cache.samples;
   const readTokens = samples.reduce((sum, sample) => sum + sample.readTokens, 0);
   const inputTokens = samples.reduce((sum, sample) => sum + sample.inputTokens, 0);
   if (
@@ -124,10 +123,11 @@ export function cacheMetricFromState(state, now = Date.now()) {
   ) {
     return null;
   }
+  const newestSampleAt = samples[samples.length - 1].time;
   return {
     hitRate: readTokens / inputTokens,
     readTokens,
     inputTokens,
-    stale: false,
+    stale: now - newestSampleAt >= CACHE_TTL_MS,
   };
 }

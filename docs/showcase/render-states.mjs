@@ -238,7 +238,7 @@ const STATES = [
     id: 'quota-crit',
     group: '配额水位',
     label: '5h 配额 93% · 红条',
-    note: '≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（muted 驻留，60s 亮窗已过）',
+    note: '≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（正常亮度驻留，不再随空闲变灰）',
     ctx: ctx({
       metrics: { genSettledMs: 332_000, genSettledAt: NOW - 3 * MIN },
       quota: { windows: [{ label: '5h', used: 93, limit: 100, resetAt: iso(NOW + 21 * MIN) }] },

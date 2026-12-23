@@ -1087,85 +1087,50 @@ test('settled gen total holds the slot until the next live timer', () => {
   assert.ok(!compacted.includes('1h23m'));
 });
 
-test('settle grace keeps just-settled gen and compaction figures bright', () => {
-  // v0.8.1 dimmed the frozen figures the instant the cascade settled; the
-  // settle grace holds the normal color for SETTLE_LINGER_MS past the
-  // settle instant before the muted dim takes over.
-  // =60s past the settle instant: normal color, both segments.
+test('settled gen figures stay bright long after the settle instant', () => {
   const [hot] = renderHud(baseCtx({
     layout: 'normal', color: true,
-    metrics: { tps: 47, ttftMs: 1300, genSettledMs: 83 * 60_000, genSettledAt: NOW - 60_000 },
+    metrics: { tps: 47, tpsStale: false, ttftMs: 1300, genSettledMs: 83 * 60_000, genSettledAt: NOW - 60_000 },
   }));
   assert.ok(hot.includes('⚡ 47 t/s · gen 1h23m'));
   assert.ok(!hot.includes('\x1b[38;2;147;153;178m'));
 
-  // 60s+1: the TPS dim and the muted gen suffix both come back (two muted
-  // spans — base then suffix).
-  const [cooled] = renderHud(baseCtx({
+  const [hoursLater] = renderHud(baseCtx({
     layout: 'normal', color: true,
-    metrics: { tps: 47, tpsStale: true, ttftMs: 1300, genSettledMs: 83 * 60_000, genSettledAt: NOW - 60_001 },
+    metrics: { tps: 47, tpsStale: false, ttftMs: 1300, genSettledMs: 83 * 60_000, genSettledAt: NOW - 3_600_000 },
   }));
-  assert.ok(cooled.includes('\x1b[38;2;147;153;178m⚡ 47 t/s\x1b[0m'));
-  assert.ok(cooled.includes('\x1b[38;2;147;153;178m · gen 1h23m\x1b[0m'));
+  assert.ok(hoursLater.includes('⚡ 47 t/s · gen 1h23m'));
+  assert.ok(!hoursLater.includes('\x1b[38;2;147;153;178m'));
 
-  // Compact tier follows the same grace.
-  const [compactHot] = renderHud(baseCtx({
+  const [compact] = renderHud(baseCtx({
     layout: 'compact', color: true,
-    metrics: { tps: 47, genSettledMs: 5000, genSettledAt: NOW - 30_000 },
+    metrics: { tps: 47, tpsStale: false, genSettledMs: 5000, genSettledAt: NOW - 3_600_000 },
   }));
-  assert.ok(compactHot.includes('⚡ 47 gen 5s'));
-  assert.ok(!compactHot.includes('\x1b[38;2;147;153;178m'));
-  const [compactCooled] = renderHud(baseCtx({
-    layout: 'compact', color: true,
-    metrics: { tps: 47, tpsStale: true, genSettledMs: 5000, genSettledAt: NOW - 60_001 },
-  }));
-  assert.ok(compactCooled.includes('\x1b[38;2;147;153;178m⚡ 47\x1b[0m \x1b[38;2;147;153;178mgen 5s\x1b[0m'));
+  assert.ok(compact.includes('⚡ 47 gen 5s'));
+  assert.ok(!compact.includes('\x1b[38;2;147;153;178m'));
 
-  // Without a speed reading the settled total stands alone, bright in the
-  // grace and muted after it.
-  const [soloHot] = renderHud(baseCtx({
+  const [solo] = renderHud(baseCtx({
     layout: 'normal', color: true,
-    metrics: { tps: null, ttftMs: 1300, genSettledMs: 5000, genSettledAt: NOW - 10_000 },
+    metrics: { tps: null, ttftMs: 1300, genSettledMs: 5000, genSettledAt: NOW - 3_600_000 },
   }));
-  assert.ok(soloHot.includes('⚡ gen 5s'));
-  assert.ok(!soloHot.includes('\x1b[38;2;147;153;178m'));
-  const [soloCooled] = renderHud(baseCtx({
-    layout: 'normal', color: true,
-    metrics: { tps: null, ttftMs: 1300, genSettledMs: 5000, genSettledAt: NOW - 60_001 },
-  }));
-  assert.ok(soloCooled.includes('\x1b[38;2;147;153;178m⚡ gen 5s\x1b[0m'));
+  assert.ok(solo.includes('⚡ gen 5s'));
+  assert.ok(!solo.includes('\x1b[38;2;147;153;178m'));
 });
 
-test('settle grace covers a finished compaction the same way', () => {
-  // =60s past the compaction close: the duration keeps the normal color.
-  const [hot] = renderHud(baseCtx({
+test('finished compaction duration stays bright long after it closed', () => {
+  const [hoursLater] = renderHud(baseCtx({
     layout: 'normal', color: true,
-    metrics: { tps: 47, ttftMs: 1300, compactionMs: 30_000, compactedAt: NOW - 60_000 },
+    metrics: { tps: 47, tpsStale: false, ttftMs: 1300, compactionMs: 30_000, compactedAt: NOW - 3_600_000 },
   }));
-  assert.ok(hot.includes('⚡ 47 t/s · compacted 30s'));
-  assert.ok(!hot.includes('\x1b[38;2;147;153;178m'));
+  assert.ok(hoursLater.includes('⚡ 47 t/s · compacted 30s'));
+  assert.ok(!hoursLater.includes('\x1b[38;2;147;153;178m'));
 
-  // 60s+1: back to the muted post-settle dim (muted base, muted suffix).
-  const [cooled] = renderHud(baseCtx({
+  const [solo] = renderHud(baseCtx({
     layout: 'normal', color: true,
-    metrics: { tps: 47, tpsStale: true, ttftMs: 1300, compactionMs: 30_000, compactedAt: NOW - 60_001 },
+    metrics: { tps: null, ttftMs: null, compactionMs: 30_000, compactedAt: NOW - 3_600_000 },
   }));
-  assert.ok(cooled.includes('\x1b[38;2;147;153;178m⚡ 47 t/s\x1b[0m'));
-  assert.ok(cooled.includes('\x1b[38;2;147;153;178m · compacted 30s\x1b[0m'));
-
-  // Without a speed reading the compacted duration stands alone with the
-  // same grace.
-  const [soloHot] = renderHud(baseCtx({
-    layout: 'normal', color: true,
-    metrics: { tps: null, ttftMs: null, compactionMs: 30_000, compactedAt: NOW - 5_000 },
-  }));
-  assert.ok(soloHot.includes('compacted 30s'));
-  assert.ok(!soloHot.includes('\x1b[38;2;147;153;178m'));
-  const [soloCooled] = renderHud(baseCtx({
-    layout: 'normal', color: true,
-    metrics: { tps: null, ttftMs: null, compactionMs: 30_000, compactedAt: NOW - 60_001 },
-  }));
-  assert.ok(soloCooled.includes('\x1b[38;2;147;153;178mcompacted 30s\x1b[0m'));
+  assert.ok(solo.includes('compacted 30s'));
+  assert.ok(!solo.includes('\x1b[38;2;147;153;178m'));
 });
 
 test('fleet gen ticker appends to the fleet speed format', () => {
@@ -1276,12 +1241,11 @@ test('live compaction takes the TTFT slot like the gen timer', () => {
   assert.ok(compact.includes('⚡ 47 compacting 14s'));
 });
 
-test('finished compaction holds the TTFT slot dimmed, drops in compact tier', () => {
-  // No compactedAt here: past the settle grace (or a legacy shape), the
-  // finished duration renders with the muted dim.
+test('finished compaction holds the TTFT slot bright, drops in compact tier', () => {
   const metrics = { tps: 47, ttftMs: 1300, compactionMs: 30_000 };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics, color: true }));
-  assert.ok(normal.includes('⚡ 47 t/s\x1b[38;2;147;153;178m · compacted 30s\x1b[0m'));
+  assert.ok(normal.includes('⚡ 47 t/s · compacted 30s'));
+  assert.ok(!normal.includes('\x1b[38;2;147;153;178m'));
   assert.ok(!normal.includes('TTFT'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
   assert.ok(!compact.includes('compacted'));

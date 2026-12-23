@@ -290,7 +290,7 @@ test('getMetrics modelAlias change resets every agent bucket', () => {
   assert.deepEqual(state.agents['agent-0'].samples, []);
 });
 
-test('getMetrics keeps the last median as stale after the 2-minute TTL', () => {
+test('getMetrics keeps the last median bright after the 2-minute idle window', () => {
   const { root, id, wirePath } = makeSession();
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kimi-hud-state-'));
   fs.writeFileSync(
@@ -305,10 +305,10 @@ test('getMetrics keeps the last median as stale after the 2-minute TTL', () => {
   const fresh = getMetrics(id, { ...opts, now: EVENT_TIME + 120_000 });
   assert.equal(fresh.tps, 50);
   assert.equal(fresh.tpsStale, false);
-  const stale = getMetrics(id, { ...opts, now: EVENT_TIME + 120_001 });
-  assert.equal(stale.tps, 50); // last median stays, flagged stale
-  assert.equal(stale.tpsStale, true);
-  assert.equal(stale.activeAgents, 0);
+  const idle = getMetrics(id, { ...opts, now: EVENT_TIME + 120_001 });
+  assert.equal(idle.tps, 50);
+  assert.equal(idle.tpsStale, false);
+  assert.equal(idle.activeAgents, 0);
 });
 
 test('getMetrics expires samples older than 10 minutes at read time', () => {
@@ -325,10 +325,10 @@ test('getMetrics expires samples older than 10 minutes at read time', () => {
   const opts = { sessionsRoot: root, stateDir };
   assert.equal(getMetrics(id, { ...opts, now: FRESH_NOW }).tps, 50);
   // 10 minutes later the samples themselves are gone; only the remembered
-  // last median survives (dimmed), and the persisted bucket is pruned.
+  // last median survives (still bright), and the persisted bucket is pruned.
   const m = getMetrics(id, { ...opts, now: EVENT_TIME + 600_001 });
   assert.equal(m.tps, 50);
-  assert.equal(m.tpsStale, true);
+  assert.equal(m.tpsStale, false);
   assert.equal(m.activeAgents, 0);
   const state = JSON.parse(fs.readFileSync(path.join(stateDir, `metrics-${id}.json`), 'utf8'));
   assert.deepEqual(state.agents.main.samples, []);
@@ -413,10 +413,8 @@ test('getMetrics migrates flat states into buckets, preserving window and badges
   // The migrated samples were stamped with lastSampleAt, so the window is
   // still fresh and keeps describing the same session — but the migrated
   // swarmMode flag marks main as parked (no request in flight), so the
-  // reading now surfaces through the stale-median fallback. The last turn
-  // end sits exactly SETTLE_LINGER_MS back (end_turn step.end at EVENT_TIME,
-  // now = EVENT_TIME + 60s), so the settle grace still holds and the
-  // reading keeps the normal color instead of the muted dim.
+  // reading surfaces through the idle last-median fallback, which keeps
+  // the normal color.
   assert.equal(m.tps, 200);
   assert.equal(m.tpsStale, false);
   assert.equal(m.modelAlias, 'kimi-code/k3');
@@ -619,7 +617,7 @@ test('getMetrics persists and incrementally updates recent cache usage', () => {
   assert.equal(persisted.cacheScanV, 4);
 });
 
-test('getMetrics expires old cache samples and a new prompt does not revive them', () => {
+test('getMetrics dims cache past 30 minutes and a new step brightens it again', () => {
   const { root, id, wirePath } = makeSession();
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kimi-hud-state-'));
   const opts = { sessionsRoot: root, stateDir, now: FRESH_NOW };
@@ -635,15 +633,15 @@ test('getMetrics expires old cache samples and a new prompt does not revive them
     stale: false,
   };
   assert.deepEqual(getMetrics(id, opts).cache, expected);
-  assert.equal(
+  assert.deepEqual(
     getMetrics(id, { ...opts, now: EVENT_TIME + CACHE_TTL_MS }).cache,
-    null,
+    { ...expected, stale: true },
   );
 
   fs.appendFileSync(wirePath, turnPrompt('second', EVENT_TIME + CACHE_TTL_MS) + '\n');
-  assert.equal(
+  assert.deepEqual(
     getMetrics(id, { ...opts, now: EVENT_TIME + CACHE_TTL_MS }).cache,
-    null,
+    { ...expected, stale: true },
   );
 
   fs.appendFileSync(wirePath, stepEnd({
@@ -656,10 +654,10 @@ test('getMetrics expires old cache samples and a new prompt does not revive them
     inputCacheRead: 0,
     inputCacheCreation: 0,
   }) + '\n');
-  assert.deepEqual(
-    getMetrics(id, { ...opts, now: EVENT_TIME + CACHE_TTL_MS }).cache,
-    { hitRate: 0, readTokens: 0, inputTokens: 100, stale: false },
-  );
+  const revived = getMetrics(id, { ...opts, now: EVENT_TIME + CACHE_TTL_MS }).cache;
+  assert.equal(revived.stale, false);
+  assert.equal(revived.readTokens, 67840);
+  assert.equal(revived.inputTokens, 68792 + 100);
 });
 
 test('cache migration restores only usage before the old offset then reads new bytes once', () => {
