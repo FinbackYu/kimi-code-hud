@@ -1066,12 +1066,15 @@ test('2.7.0 fixture preserves the released row shape and real timing samples', (
 
 test('2.7.0 timing fields and prediction usage settle without changing the primary model', () => {
   const wireText = fs.readFileSync(path.join(FIXTURES, 'wire-events-2.7.0.jsonl'), 'utf8');
+  const weightedTps = (416 + 388 + 394) / ((8313 + 6612 + 6786) / 1000);
   const live = makeSessionMetrics(wireText);
-  assert.ok(Math.abs(live.metrics.tps - 394 / 6.786) < 1e-9);
+  assert.ok(Math.abs(live.metrics.tps - weightedTps) < 1e-9);
   assert.equal(live.metrics.ttftMs, 1986);
 
   const settled = makeSessionMetrics(wireText, NOW + 120001);
   assert.equal(settled.metrics.activeAgents, 0);
+  assert.ok(Math.abs(settled.metrics.tps - weightedTps) < 1e-9);
+  assert.equal(settled.metrics.tpsStale, false);
   assert.equal(settled.metrics.mainActive, false);
   assert.equal(settled.metrics.modelAlias, 'example/primary');
   assert.equal(settled.metrics.thinkingLevel, 'high');

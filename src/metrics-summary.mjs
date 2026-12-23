@@ -8,7 +8,7 @@ import {
   SAMPLE_WINDOW_MS,
   TPS_TTL_MS,
 } from './metrics-constants.mjs';
-import { median } from './metrics-math.mjs';
+import { median, tokenWeightedRate } from './metrics-math.mjs';
 
 /** Convert persisted reducer state into the stable public getMetrics shape. */
 export function summarizeMetrics(state, { now = Date.now(), agentNames = null } = {}) {
@@ -37,7 +37,7 @@ export function summarizeMetrics(state, { now = Date.now(), agentNames = null } 
       agent.samples = fresh;
       changed = true;
     }
-    const speed = median(fresh.slice(-MAX_SAMPLES).map((sample) => sample.v));
+    const speed = tokenWeightedRate(fresh.slice(-MAX_SAMPLES));
     const generating =
       agent.lastRequestAt !== null &&
       now - agent.lastRequestAt < SAMPLE_WINDOW_MS &&
@@ -109,19 +109,21 @@ export function summarizeMetrics(state, { now = Date.now(), agentNames = null } 
     }
     ttftMs = median(activeTtfts);
   } else if (activeAgents === 1) {
-    const values = soleActive.fresh.slice(-MAX_SAMPLES).map((sample) => sample.v);
-    const windowMedian = soleActive.fresh.length >= MIN_SAMPLES ? median(values) : null;
+    const windowSamples = soleActive.fresh.slice(-MAX_SAMPLES);
+    const windowRate = soleActive.fresh.length >= MIN_SAMPLES
+      ? tokenWeightedRate(windowSamples)
+      : null;
     const newest = soleActive.fresh.length
       ? soleActive.fresh[soleActive.fresh.length - 1].t
       : null;
     const freshEnough = newest !== null && now - newest <= TPS_TTL_MS;
-    if (windowMedian !== null && freshEnough) {
-      tps = windowMedian;
+    if (windowRate !== null && freshEnough) {
+      tps = windowRate;
     } else if (freshEnough) {
       // Provisional reading: fewer than MIN_SAMPLES fresh samples — typical
       // right after a model switch or the TTL reset at a new turn. Shown
-      // dimmed (tpsStale) until the full median takes over.
-      tps = median(values);
+      // dimmed (tpsStale) until the full window rate takes over.
+      tps = tokenWeightedRate(windowSamples);
       tpsStale = true;
     } else if (soleActive.bucket.lastMedian !== null) {
       tps = soleActive.bucket.lastMedian;
@@ -137,10 +139,10 @@ export function summarizeMetrics(state, { now = Date.now(), agentNames = null } 
     ttftMs = soleActive.bucket.lastTtftMs ?? null;
   } else {
     const mainBucket = state.agents.main;
-    const mainMedian = mainBucket?.lastMedian ?? null;
-    if (mainMedian !== null) {
-      tps = mainMedian;
-      // Idle-fleet fallback: the last completed cascade's median stays in
+    const mainSpeed = mainBucket?.lastMedian ?? null;
+    if (mainSpeed !== null) {
+      tps = mainSpeed;
+      // Idle-fleet fallback: the last completed cascade's window rate stays in
       // the normal color for as long as it holds the slot. Provisional and
       // insufficient-sample readings keep their tpsStale dim.
       tpsStale = false;

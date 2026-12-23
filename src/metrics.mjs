@@ -8,7 +8,7 @@ import {
   CACHE_BACKFILL_MAX_BYTES,
   CACHE_SCAN_V,
 } from './metrics-constants.mjs';
-import { median } from './metrics-math.mjs';
+import { median, tokenWeightedRate } from './metrics-math.mjs';
 import { applySessionMetaRow } from './metrics-session-meta.mjs';
 import {
   MIGRATED,
@@ -50,7 +50,7 @@ import {
   normalizeSessionUsageState,
 } from './session-usage.mjs';
 
-export { SESSIONS_ROOT, findSessionDir, findWirePath, CACHE_BACKFILL_MAX_BYTES, median };
+export { SESSIONS_ROOT, findSessionDir, findWirePath, CACHE_BACKFILL_MAX_BYTES, median, tokenWeightedRate };
 
 /**
  * Fold one parsed wire row into the metrics state. Rows are bucketed per
@@ -392,8 +392,9 @@ function finishMetrics(state, statePath, stateChanged, now, agentNames = null) {
  * cache usage.
  *
  * Samples are timestamped and bucketed per agent: only the freshest
- * MAX_SAMPLES within SAMPLE_WINDOW_MS feed an agent's median, so resume
- * continuations, long idle gaps and compactions never mix stale numbers in.
+ * MAX_SAMPLES within SAMPLE_WINDOW_MS feed an agent's token-weighted TPS
+ * (Σoutput / Σstream time), so resume continuations, long idle gaps and
+ * compactions never mix stale numbers in.
  * Agents with a request in flight or a sample newer than ACTIVE_WINDOW_MS
  * count as active, except that a subagent whose turn has ended drops out
  * immediately (its wire's closing end_turn step.end settles it, so finished
@@ -416,8 +417,8 @@ function finishMetrics(state, statePath, stateChanged, now, agentNames = null) {
  * so the renderer can label the head count "main+N" instead of letting it
  * pass as a pure subagent figure. A single active
  * agent keeps the hardened MIN_SAMPLES gate; an idle session falls back to
- * the last full-window median, which keeps the normal color until the next
- * live reading replaces it.
+ * the last full-window token-weighted rate, which keeps the normal color
+ * until the next live reading replaces it.
  * `turnStartedAt` anchors the
  * live timer at the user's latest prompt — only user-initiated prompt records
  * (origin user/skill_activation/plugin_command, or pre-origin legacy rows)
@@ -429,7 +430,7 @@ function finishMetrics(state, statePath, stateChanged, now, agentNames = null) {
  * user prompt, unless a between-turns compaction closed later. The settle
  * instants (`genSettledAt` for the frozen gen span, `compactedAt` for the
  * finished compaction) record when those frozen figures closed and are
- * rendered in the normal color alongside the idle last-median TPS.
+ * rendered in the normal color alongside the idle last-window TPS.
  * `compactingSince`/`compactionMs` mirror the full_compaction journal: a
  * begin without a close anchors the live compaction timer (expires after
  * SAMPLE_WINDOW_MS when the close record was lost), and the finished
