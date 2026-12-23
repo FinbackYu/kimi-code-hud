@@ -43,12 +43,12 @@ The HUD keeps its own settings in `~/.kimi-code-hud/config.json` (JSON; unknown 
 | Key | Values | Default | Meaning |
 |---|---|---|---|
 | `layout` | `"normal"` / `"compact"` | `normal` | Layout tier; lines wider than 200 visible characters degrade normal→compact automatically |
-| `showMonthlyQuota` | `true` / `false` | `false` | Add `mo` to three-window `5h / 7d / mo` plans; two-window `5h / mo` plans always show both |
+| `quotaWindows` | `"5h/mo"` / `"5h/7d"` / `"5h/7d/mo"` | `"5h/mo"` | Which windows to show beside 5h on three-window plans; a missing selected window falls back to the available one, and two-window `5h / mo` plans always show both. Legacy `showMonthlyQuota` (`true`→`5h/mo`, `false`→`5h/7d`) is still honored |
 | `permissionNames` | `"official"` / `"short"` | `official` | Permission badge wording. `official` mirrors the host's 0.40+ display names (`[Always Ask]` / `[Ask When Needed]` / `[Never Ask]`); `short` keeps the compact badges (`[manual]` / `[yolo]` / `[auto]`). Unknown values fall back to the default |
 | `disabled` | `true` | (absent = enabled) | The disable flag. No need to edit it by hand |
 
 ```json
-{ "layout": "normal", "showMonthlyQuota": false, "permissionNames": "official" }
+{ "layout": "normal", "quotaWindows": "5h/mo", "permissionNames": "official" }
 ```
 
 ### Environment variables
@@ -56,7 +56,8 @@ The HUD keeps its own settings in `~/.kimi-code-hud/config.json` (JSON; unknown 
 | Variable | Values | Meaning |
 |---|---|---|
 | `KIMI_HUD_LAYOUT` | `normal` / `compact` | Layout override; wins over the config file |
-| `KIMI_HUD_SHOW_MONTHLY_QUOTA` | `1` / `0` | Add `mo` to three-window plans; wins over the config file and leaves two-window `5h / mo` plans unchanged |
+| `KIMI_HUD_QUOTA_WINDOWS` | `5h/mo` / `5h/7d` / `5h/7d/mo` | Quota window selection on three-window plans; wins over the config file |
+| `KIMI_HUD_SHOW_MONTHLY_QUOTA` | `1` / `0` | Legacy switch (`1`→`5h/mo`, `0`→`5h/7d`), lower priority than `KIMI_HUD_QUOTA_WINDOWS` and `quotaWindows` |
 | `KIMI_HUD_PERMISSION_NAMES` | `official` / `short` | Permission badge wording override; wins over the config file |
 | `KIMI_HUD_THEME` | `dark` / `light` / `auto` | Pin the color theme; by default follows the top-level `theme` in `tui.toml` |
 | `NO_COLOR` / `KIMI_HUD_NO_COLOR` | presence | Disable all ANSI colors |
@@ -103,7 +104,7 @@ Four data sources: the stdin snapshot and a cross-process cached Git probe (cwd 
 
 ## Provider balance & usage
 
-Provider balances and usage windows are selected by the **official host of the provider's `base_url`**, never by the provider name. When `base_url` points at an official host from the matrix below (https, default port, no userinfo; some adapters also pin a path), the HUD calls that provider's fixed official endpoint with the provider's own credential and renders `Label Balance $N.NN` (balance) or `Label 5h ▓ N%` (usage window, with the managed quota's gauge bar, percentage and reset countdown). The provider name only picks the local cache bucket and the diagnostic label, so renaming a provider changes nothing. Proxies, custom gateways and look-alike suffixes never match: the segment hides silently and the API key is never forwarded.
+Provider balances and usage windows are selected by the **official host of the provider's `base_url`**, never by the provider name. When `base_url` points at an official host from the matrix below (https, default port, no userinfo; some adapters also pin a path), the HUD calls that provider's fixed official endpoint with the provider's own credential and renders `Label Balance $N.NN` (balance) or `Label 5h ▓ N%` (usage window, with the managed quota's gauge bar, percentage and reset countdown; `mo` windows show the same pace delta). The provider name only picks the local cache bucket and the diagnostic label, so renaming a provider changes nothing. Proxies, custom gateways and look-alike suffixes never match: the segment hides silently and the API key is never forwarded.
 
 | Adapter | Official host (`base_url`) | Shape | Notes |
 |---|---|---|---|
@@ -147,7 +148,7 @@ Manual troubleshooting: `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kim
 
 **No Cache segment?** It stays omitted while no complete `step.end` usage falls within the last 30 minutes. The first valid step is enough to show it; five samples are not required. The value is token-weighted over the newest five main-agent model steps inside that 30-minute window rather than cumulative session history. Older steps stop counting, and a new prompt does not revive them. After upgrades, a bounded restoration (at most 1 MiB of the wire tail) rebuilds the recent window once.
 
-**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: three-window `5h / 7d / mo` plans default to 5h and 7d, with `showMonthlyQuota` opting into mo, while two-window `5h / mo` plans always show both. Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
+**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: three-window `5h / 7d / mo` plans default to `5h/mo`, switchable via `quotaWindows` to `5h/7d` or all three `5h/7d/mo`, while two-window `5h / mo` plans always show both. Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. Instead of a long day countdown, `mo` windows show a one-decimal percentage plus a pace delta `mo ▓ 36.9% (-2.5%)`: used% minus elapsed cycle time% (cycle start derived by subtracting one calendar month from `resetAt`, not a fixed 30-day guess). Negative means usage trails time (comfortable), positive means burning ahead; the delta dims up to +5pp, turns yellow for +6 to +15pp and red above +15pp, and dims with the whole window when stale. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
 
 **No provider balance or usage windows?** The HUD selects an adapter by the **official host of the provider's `base_url`**, not by the provider name: check the [support matrix](#provider-balance--usage) first, then confirm the credential — an `api_key`, or — on Kimi Code 2.0.1+ — an `api_key_env` naming a non-empty environment variable (mutually exclusive; the HUD re-reads the variable by name on every resolution and never stores or logs its value; an unset or empty variable stays hidden by design, with no fallback to another credential). Nothing renders before the first detached refresh lands; a 401/403 clears the old cache and hides, while transport failures back off. A balance and the local `Session Cost ≈` are independent: once the complete usage ledger is ready, cost can appear alone with a known currency even when the balance is unavailable. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-provider-usage <provider name>` silently and then inspect `~/.kimi-code-hud/provider-usage/`.
 

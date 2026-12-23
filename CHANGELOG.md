@@ -6,6 +6,16 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Default three-window Kimi subscription plans back to `5h/mo` via a new
+  `quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` setting (`5h/mo` default, `5h/7d`,
+  `5h/7d/mo`), still honoring legacy `showMonthlyQuota` / `KIMI_HUD_SHOW_MONTHLY_QUOTA`.
+  Monthly `mo` windows (managed and provider) now show one-decimal percentages and a pace delta `(±N.N%)` —
+  used ratio minus elapsed cycle-time share derived from a calendar month before
+  `resetAt` — instead of the multi-day countdown (colored muted/yellow/red by
+  over-pacing thresholds; falls back to countdown when `resetAt` is unavailable).
+
 ## [0.9.6] - 2026-12-22
 
 ### Changed

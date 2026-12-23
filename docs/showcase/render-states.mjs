@@ -58,6 +58,7 @@ const baseQuota = {
   fetchedAt: NOW - 30_000,
   windows: [{ label: '5h', used: 47, limit: 100, resetAt: iso(NOW + 2 * HOUR + 43 * MIN) }],
   weekly: { used: 41, limit: 100, resetAt: iso(NOW + 2 * DAY + 12 * HOUR) },
+  monthly: { total: { used: 41, limit: 100, resetAt: iso(NOW + 13 * DAY) } },
 };
 
 const ctx = (over = {}) => ({
@@ -228,7 +229,7 @@ const STATES = [
     id: 'layout-compact',
     group: '布局与主题',
     label: 'compact 布局 · 窄终端兜底',
-    note: '行宽超 200 字符自动降级至此：5h/7d 配额保留但无柱体、Cache 无明细、模型只带等级词、项目段只剩 git 分支',
+    note: '行宽超 200 字符自动降级至此：5h/mo 配额保留但无柱体、Cache 无明细、模型只带等级词、项目段只剩 git 分支',
     ctx: ctx({ layout: 'compact' }),
   },
   {

@@ -485,19 +485,62 @@ function cacheSegment({ metrics, color, C }) {
 }
 
 /**
- * One ratio window as `5h ▓▓░░ 31% ~2h18m`: the gauge bar (dropped in compact
- * layout, where the percentage takes over the level-color signal), the used
- * percentage, and the reset countdown. Stale windows dim as a whole. Shared
- * by the managed-quota segment and provider usage windows so every ratio
- * window renders identically regardless of its source.
+ * Pacing suffix for monthly windows: `(±N.N%)` is used% minus elapsed-time% of
+ * the billing cycle, so negative/zero reads as trailing time and positive as
+ * burning ahead. Cycle length comes from subtracting one calendar month from
+ * resetAt (day clamped to the target month's last day), not a fixed 30-day
+ * guess. Returns null when resetAt is missing, invalid or already past so the
+ * caller falls back to the plain countdown. Quiet muted within +5pp; yellow
+ * up to +15pp, red above that.
+ */
+function monthlyPace(entry, fraction, now, C) {
+  if (!entry || typeof entry.resetAt !== 'string') return null;
+  const endMs = Date.parse(entry.resetAt);
+  if (!Number.isFinite(endMs) || endMs <= now) return null;
+  const end = new Date(endMs);
+  const monthIndex = end.getUTCMonth() - 1;
+  const year = end.getUTCFullYear() + Math.floor(monthIndex / 12);
+  const month = ((monthIndex % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const startMs = Date.UTC(
+    year,
+    month,
+    Math.min(end.getUTCDate(), lastDay),
+    end.getUTCHours(),
+    end.getUTCMinutes(),
+    end.getUTCSeconds(),
+    end.getUTCMilliseconds(),
+  );
+  const durationMs = endMs - startMs;
+  if (durationMs <= 0) return null;
+  const elapsed = Math.max(0, Math.min(1, (now - startMs) / durationMs));
+  const rounded = Math.round((fraction - elapsed) * 1000) / 10;
+  const delta = rounded === 0 ? 0 : rounded;
+  const text = `(${delta > 0 ? '+' : ''}${delta.toFixed(1)}%)`;
+  const level = delta > 15 ? C.barRed : delta > 5 ? C.barYellow : C.muted;
+  return { text, level };
+}
+
+/**
+ * One ratio window as `5h ▓▓░░ 31% ~2h18m` (or `mo ▓▓░░ 31.0% (-4.0%)` for monthly
+ * windows with a computable cycle): the gauge bar (dropped in compact layout,
+ * where the percentage takes over the level-color signal), the used
+ * percentage (one decimal place on mo), and the reset countdown or monthly
+ * pace delta. Stale windows dim as a whole. Shared by the managed-quota segment
+ * and provider usage windows so every ratio window renders identically
+ * regardless of its source.
  */
 function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, now, C }) {
   const fraction = quotaFraction(entry);
   if (fraction === null) return null;
-  const percentage = fraction < 1 ? Math.min(99, Math.round(fraction * 100)) : Math.round(fraction * 100);
-  const pct = `${percentage}%`;
-  const countdown = formatCountdown(entry.resetAt, now);
-  const suffix = countdown ? ` ${countdown}` : '';
+  const isMonthly = label === 'mo' || label === 'mo code';
+  const pct = isMonthly
+    ? `${fraction < 1 ? Math.min(99.9, Math.round(fraction * 1000) / 10).toFixed(1) : (fraction * 100).toFixed(1)}%`
+    : `${fraction < 1 ? Math.min(99, Math.round(fraction * 100)) : Math.round(fraction * 100)}%`;
+  const pace = isMonthly ? monthlyPace(entry, fraction, now, C) : null;
+  const countdown = pace ? null : formatCountdown(entry.resetAt, now);
+  const plainSuffix = pace ? ` ${pace.text}` : countdown ? ` ${countdown}` : '';
+  const suffix = pace && useLevelColor ? ` ${colorize(color, pace.level, pace.text)}` : plainSuffix;
   const dim = (text) => colorize(color, C.muted, text);
   if (layout === 'compact') {
     const level = numberLevelColor(fraction, C);
@@ -507,12 +550,12 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
   if (stale) {
     // The dim gauge is self-styled, so its resets cut a whole-segment wrap
     // short — label and trailing figures dim around it instead.
-    return `${dim(`${label} `)}${bar(fraction, color, C, { dim: true })}${dim(` ${pct}${suffix}`)}`;
+    return `${dim(`${label} `)}${bar(fraction, color, C, { dim: true })}${dim(` ${pct}${plainSuffix}`)}`;
   }
   return `${label} ${bar(fraction, useLevelColor, C)} ${pct}${suffix}`;
 }
 
-function quotaSegment({ layout, quota, color, now, C, showMonthlyQuota }) {
+function quotaSegment({ layout, quota, color, now, C, quotaWindows }) {
   if (!quota) return null;
   // The age contract lives in quota.mjs so rendering and the refresh
   // scheduler share one boundary: fresh figures render normally, stale ones
@@ -541,15 +584,21 @@ function quotaSegment({ layout, quota, color, now, C, showMonthlyQuota }) {
     if (text) parts.push(text);
   }
   const weekly = formatWindow('7d', quota.weekly);
-  if (weekly) parts.push(weekly);
-  if (showMonthlyQuota === true || !weekly) {
-    const total = quotaFraction(quota.monthly?.total);
-    const code = quotaFraction(quota.monthly?.code);
-    if (total !== null) {
-      parts.push(formatWindow('mo', quota.monthly.total));
-    } else if (code !== null) {
-      parts.push(formatWindow('mo code', quota.monthly.code));
-    }
+  const total = quotaFraction(quota.monthly?.total) !== null ? formatWindow('mo', quota.monthly.total) : null;
+  const code = total === null && quotaFraction(quota.monthly?.code) !== null
+    ? formatWindow('mo code', quota.monthly.code)
+    : null;
+  const monthly = total || code;
+  // Plans missing one of the selected windows fall back to the one they report.
+  if (quotaWindows === '5h/7d') {
+    if (weekly) parts.push(weekly);
+    else if (monthly) parts.push(monthly);
+  } else if (quotaWindows === '5h/7d/mo') {
+    if (weekly) parts.push(weekly);
+    if (monthly) parts.push(monthly);
+  } else {
+    if (monthly) parts.push(monthly);
+    else if (weekly) parts.push(weekly);
   }
   if (parts.length === 0) return null;
   const text = parts.join(stale ? dim(' · ') : ' · ');
@@ -712,7 +761,7 @@ function buildSegments(layout, ctx) {
  * @param {object} ctx.payload stdin snapshot from the host
  * @param {object|null} ctx.quota context-verified schema-v3 quota cache
  *   (weekly/windows plus the fetchedAt the age contract is checked against)
- * @param {boolean} [ctx.showMonthlyQuota] add mo to plans that also report 7d (default false)
+ * @param {string} [ctx.quotaWindows] '5h/mo' (default) | '5h/7d' | '5h/7d/mo' selection on plans that report both
  * @param {object|object[]|null} ctx.providerUsage normalized provider facts
  * @param {object|null} ctx.metrics {tps, tpsStale, ttftMs, thinkingLevel, thinkingProvisional, goal, swarmMode, towerMode, cache, tpsTotal, tpsAgents, activeAgents, mainSpeed, mainActive, turnStartedAt, genSettledMs, genSettledAt, compactingSince, compactionMs, compactedAt, tasks}
  * @param {boolean} ctx.gitDirty

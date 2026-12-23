@@ -37,7 +37,7 @@ function quotaAt(weekly = null, windows = [{ label: '5h', used: 31, limit: 100, 
   return { fetchedAt: NOW - 30_000, weekly, windows };
 }
 
-test('three-window plan defaults to 5h/7d and opts into mo without breakdown', () => {
+test('three-window plan defaults to 5h/mo and supports 5h/7d or 5h/7d/mo without breakdown', () => {
   const parsed = parseQuotaPayload({ usages: {
     limit_5h: { used_ratio: 0.25 },
     limit_7d: { used_ratio: 0.5 },
@@ -48,39 +48,145 @@ test('three-window plan defaults to 5h/7d and opts into mo without breakdown', (
     const quota = { fetchedAt: NOW, ...parsed };
     const [defaultLine] = renderHud(baseCtx({ layout, quota }));
     assert.match(defaultLine, /5h (?:█+ +)?25%/);
-    assert.match(defaultLine, /7d (?:█+ +)?50%/);
-    assert.doesNotMatch(defaultLine, /\bmo\b|\(kimi|code 20%/);
+    assert.match(defaultLine, /mo (?:█+ +)?60\.0%/);
+    assert.doesNotMatch(defaultLine, /7d|\(kimi|code 20%/);
 
-    const [enabledLine] = renderHud(baseCtx({ layout, quota, showMonthlyQuota: true }));
-    assert.match(enabledLine, /5h (?:█+ +)?25%/);
-    assert.match(enabledLine, /7d (?:█+ +)?50%/);
-    assert.match(enabledLine, /mo (?:█+ +)?60%/);
-    assert.doesNotMatch(enabledLine, /\(kimi|code 20%|NaN|undefined/);
+    const [weeklyLine] = renderHud(baseCtx({ layout, quota, quotaWindows: '5h/7d' }));
+    assert.match(weeklyLine, /5h (?:█+ +)?25% · 7d (?:█+ +)?50%/);
+    assert.doesNotMatch(weeklyLine, /mo|code 20%/);
+
+    const [allLine] = renderHud(baseCtx({ layout, quota, quotaWindows: '5h/7d/mo' }));
+    assert.match(allLine, /5h (?:█+ +)?25% · 7d (?:█+ +)?50% · mo (?:█+ +)?60\.0%/);
+    assert.doesNotMatch(allLine, /\(kimi|code 20%|NaN|undefined/);
   }
 });
 
-test('5h + monthly plan always renders both without a weekly placeholder', () => {
+test('5h + monthly plan keeps both windows across quotaWindows modes', () => {
   const parsed = parseQuotaPayload({ usages: {
     limit_5h: { used_ratio: 0.25 },
     limit_month_total: { used_ratio: 0.6 },
     limit_month_code: { used_ratio: 0.2 },
   } });
   for (const layout of ['normal', 'compact']) {
-    for (const showMonthlyQuota of [undefined, false, true]) {
+    for (const quotaWindows of [undefined, '5h/mo', '5h/7d', '5h/7d/mo']) {
       const [line] = renderHud(baseCtx({
-        layout, quota: { fetchedAt: NOW, ...parsed }, showMonthlyQuota,
+        layout, quota: { fetchedAt: NOW, ...parsed }, quotaWindows,
       }));
-      assert.match(line, /5h (?:█+ +)?25% · mo (?:█+ +)?60%/);
+      assert.match(line, /5h (?:█+ +)?25% · mo (?:█+ +)?60\.0%/);
       assert.doesNotMatch(line, /7d|\(kimi|code 20%/);
     }
   }
 });
 
+test('monthly windows render pace delta against calendar-cycle time progress', () => {
+  // Reset 2027-01-10 -> start 2026-12-10 (31-day cycle); Dec 25 12:00 is 15.5/31 = 50% elapsed.
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const reset_time = '2027-01-10T00:00:00Z';
+  const renderMo = (used_ratio, extra = {}) => {
+    const parsed = parseQuotaPayload({ usages: {
+      limit_5h: { used_ratio: 0.25 },
+      limit_month_total: { used_ratio, reset_time },
+    } });
+    return renderHud(baseCtx({
+      now,
+      layout: 'compact',
+      color: false,
+      quota: { fetchedAt: now, ...parsed },
+      ...extra,
+    }))[0];
+  };
+  assert.match(renderMo(0.37), /5h 25% · mo 37\.0% \(-13\.0%\)$/);
+  assert.match(renderMo(0.3692), /mo 36\.9% \(-13\.1%\)$/);
+  assert.match(renderMo(0.5), /mo 50\.0% \(0\.0%\)$/);
+  assert.match(renderMo(0.55), /mo 55\.0% \(\+5\.0%\)$/);
+  assert.match(renderMo(0.56), /mo 56\.0% \(\+6\.0%\)$/);
+  assert.match(renderMo(0.66), /mo 66\.0% \(\+16\.0%\)$/);
+  assert.match(renderMo(0.999), /mo 99\.9% \(/); // never 100.0% before the bar is full
+  assert.match(renderMo(1.2), /mo 120\.0% \(/);
+
+  // Normal layout keeps the bar and swaps the long countdown for the delta.
+  const [normal] = renderHud(baseCtx({
+    now,
+    color: false,
+    quota: {
+      fetchedAt: now,
+      windows: [{ label: '5h', usedRatio: 0.25, resetAt: '2026-12-25T14:18:00Z' }],
+      monthly: { total: { usedRatio: 0.37, resetAt: reset_time } },
+    },
+  }));
+  assert.ok(normal.endsWith(' │ 5h ██         25% ~2h18m · mo ███        37.0% (-13.0%)'));
+
+  // Pace colors: muted <= +5pp, yellow +6..+15pp, red > +15pp; stale dims the whole window.
+  const ansi = (used_ratio, fetchedAt = now) => renderHud(baseCtx({
+    now,
+    color: true,
+    quota: {
+      fetchedAt,
+      monthly: { total: { usedRatio: used_ratio, resetAt: reset_time } },
+    },
+  }))[0];
+  assert.ok(ansi(0.5).includes('\x1b[38;2;147;153;178m(0.0%)\x1b[0m'));
+  assert.ok(ansi(0.56).includes('\x1b[38;2;249;226;175m(+6.0%)\x1b[0m'));
+  assert.ok(ansi(0.66).includes('\x1b[38;2;243;139;168m(+16.0%)\x1b[0m'));
+  const stale = ansi(0.66, now - QUOTA_STALE_MARK_MS - 1);
+  assert.match(stale.replace(/\x1b\[[0-9;]*m/g, ''), /66\.0% \(\+16\.0%\) \[stale\]$/);
+  assert.doesNotMatch(stale, /38;2;243;139;168m/);
+
+  // Calendar month-end clamping: Feb 28 / Feb 29 / Dec 31 start (all 31-day cycles,
+  // 3/31 = 9.68% elapsed at day 3), never Date month-rollover into the wrong month.
+  for (const [resetAt, at] of [
+    ['2027-03-31T00:00:00Z', '2027-03-03T00:00:00Z'],
+    ['2028-03-31T00:00:00Z', '2028-03-03T00:00:00Z'],
+    ['2027-01-31T00:00:00Z', '2027-01-03T00:00:00Z'],
+  ]) {
+    const t = Date.parse(at);
+    const [line] = renderHud(baseCtx({
+      now: t,
+      layout: 'compact',
+      color: false,
+      quota: { fetchedAt: t, monthly: { total: { usedRatio: 0.01, resetAt } } },
+    }));
+    assert.match(line, /mo 1\.0% \(-8\.7%\)$/);
+  }
+
+  // Fallbacks: missing/invalid resetAt -> plain pct; past resetAt -> ~reset; mo code also paced.
+  const fallback = (entry) => renderHud(baseCtx({
+    now,
+    layout: 'compact',
+    color: false,
+    quota: { fetchedAt: now, monthly: { total: entry } },
+  }))[0];
+  assert.match(fallback({ usedRatio: 0.6, resetAt: null }), /mo 60\.0%$/);
+  assert.match(fallback({ usedRatio: 0.6, resetAt: 'garbage' }), /mo 60\.0%$/);
+  assert.match(fallback({ usedRatio: 0.6, resetAt: '2026-12-01T00:00:00Z' }), /mo 60\.0% ~reset$/);
+  const [codeOnly] = renderHud(baseCtx({
+    now,
+    layout: 'compact',
+    color: false,
+    quota: { fetchedAt: now, monthly: { total: null, code: { usedRatio: 0.37, resetAt: reset_time } } },
+  }));
+  assert.match(codeOnly, /mo code 37\.0% \(-13\.0%\)$/);
+
+  // Provider windows labeled mo share the same pace presentation.
+  const [provider] = renderHud(baseCtx({
+    now,
+    layout: 'compact',
+    color: false,
+    quota: null,
+    providerUsage: {
+      kind: 'windows',
+      label: 'Demo',
+      windows: [{ label: 'mo', usedRatio: 0.37, resetAt: reset_time }],
+    },
+  }));
+  assert.match(provider, /Demo mo 37\.0% \(-13\.0%\)$/);
+});
+
 test('weekly-only and monthly-only plans remain visible in compact layout', () => {
   for (const [usages, expected] of [
     [{ limit_7d: { used_ratio: 0 } }, /7d 0%/],
-    [{ limit_month_total: { used_ratio: 0.6 } }, /mo 60%/],
-    [{ limit_month_code: { used_ratio: 0.2 } }, /mo code 20%/],
+    [{ limit_month_total: { used_ratio: 0.6 } }, /mo 60\.0%/],
+    [{ limit_month_code: { used_ratio: 0.2 } }, /mo code 20\.0%/],
   ]) {
     const [line] = renderHud(baseCtx({ layout: 'compact', quota: {
       fetchedAt: NOW, ...parseQuotaPayload({ usages }),
@@ -98,11 +204,11 @@ test('ratio quota keeps freshness, reset countdown and finite display boundaries
   const quota = { ...parsed, fetchedAt: NOW - QUOTA_STALE_MARK_MS - 1 };
   const [stale] = renderHud(baseCtx({ layout: 'compact', quota }));
   assert.match(stale, /5h 120% ~2h18m/);
-  assert.match(stale, /mo 10%/);
+  assert.match(stale, /mo 10\.0%/);
   assert.doesNotMatch(stale, /\(kimi|code 20%/);
   assert.match(stale, /\[stale\]/);
   const [expired] = renderHud(baseCtx({ quota: { ...quota, fetchedAt: NOW - QUOTA_STALE_MAX_MS - 1 } }));
-  assert.doesNotMatch(expired, /mo 10%|120%/);
+  assert.doesNotMatch(expired, /mo 10\.0%|120%/);
   const [invalid] = renderHud(baseCtx({ quota: {
     fetchedAt: NOW, windows: [{ label: '5h', usedRatio: NaN }], weekly: { usedRatio: null },
   } }));
@@ -629,12 +735,12 @@ test('width defense downgrades normal -> compact', () => {
     payload: basePayload({ cwd: `/tmp/${longName}` }),
     metrics: { tps: 47, ttftMs: 1300, cache: CACHE_METRIC },
     quota: { fetchedAt: NOW, ...parsed },
-    showMonthlyQuota: true,
+    quotaWindows: '5h/7d/mo',
   }));
   assert.ok(line.length <= 220); // compact tier guaranteed <= MAX_WIDTH
   assert.ok(!line.includes('kimi-code-hud')); // downgraded away from normal
   assert.ok(line.includes('Cache 92%')); // compact retains the percentage
-  assert.ok(line.endsWith(' │ 5h 25% · 7d 50% · mo 60%'));
+  assert.ok(line.endsWith(' │ 5h 25% · 7d 50% · mo 60.0%'));
   assert.doesNotMatch(line, /\(kimi|code 20%/);
 });
 
@@ -1303,7 +1409,7 @@ test('provider usage windows share the quota gauge presentation', () => {
   // Same gauge bar as the managed quota segment: width-10 track, one block
   // per 10% used.
   assert.ok(line.endsWith(
-    ' │ OpenCode Go 5h ██         24% ~2h18m · 7d █          10% ~3d2h · mo            2%',
+    ' │ OpenCode Go 5h ██         24% ~2h18m · 7d █          10% ~3d2h · mo            2.0%',
   ));
 
   const [compact] = renderHud(baseCtx({
@@ -1312,7 +1418,7 @@ test('provider usage windows share the quota gauge presentation', () => {
     providerUsage: { kind: 'windows', label: 'OpenCode Go', windows },
   }));
   // Compact drops the bar, like quota windows.
-  assert.ok(compact.endsWith(' │ OpenCode Go 5h 24% ~2h18m · 7d 10% ~3d2h · mo 2%'));
+  assert.ok(compact.endsWith(' │ OpenCode Go 5h 24% ~2h18m · 7d 10% ~3d2h · mo 2.0%'));
   assert.doesNotMatch(compact, /█/);
 
   const [stale] = renderHud(baseCtx({

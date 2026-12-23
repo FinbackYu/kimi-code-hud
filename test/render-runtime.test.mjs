@@ -16,7 +16,7 @@ import {
 } from '../src/provider-usage.mjs';
 import {
   captureRuntimeSnapshot,
-  showMonthlyQuotaFromSnapshot,
+  quotaWindowsFromSnapshot,
 } from '../src/runtime-snapshot.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -95,23 +95,38 @@ test('runtime snapshot reads and parses the four per-frame sources', () => {
   assert.equal(snapshot.quota.fetchedAt, 1);
 });
 
-test('monthly quota preference defaults off and env 1/0 overrides config', () => {
-  assert.equal(showMonthlyQuotaFromSnapshot(null, {}), false);
-  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: {} }, {}), false);
-  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: { showMonthlyQuota: true } }, {}), true);
-  assert.equal(showMonthlyQuotaFromSnapshot({ hudConfig: { showMonthlyQuota: 'true' } }, {}), false);
-  assert.equal(showMonthlyQuotaFromSnapshot(
+test('quotaWindows preference defaults to 5h/mo with env, config and legacy switch precedence', () => {
+  assert.equal(quotaWindowsFromSnapshot(null, {}), '5h/mo');
+  assert.equal(quotaWindowsFromSnapshot({ hudConfig: {} }, {}), '5h/mo');
+  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { quotaWindows: '5h/7d' } }, {}), '5h/7d');
+  assert.equal(quotaWindowsFromSnapshot(
+    { hudConfig: { quotaWindows: '5h/7d' } },
+    { KIMI_HUD_QUOTA_WINDOWS: '5h/7d/mo' },
+  ), '5h/7d/mo');
+  assert.equal(quotaWindowsFromSnapshot(
+    { hudConfig: { quotaWindows: '5h/7d' } },
+    { KIMI_HUD_QUOTA_WINDOWS: 'bogus' },
+  ), '5h/7d');
+  assert.equal(quotaWindowsFromSnapshot(
+    { hudConfig: { quotaWindows: '5h/7d' } },
+    { KIMI_HUD_SHOW_MONTHLY_QUOTA: '0' },
+  ), '5h/7d');
+  // Legacy monthly switch mappings.
+  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: true } }, {}), '5h/mo');
+  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: false } }, {}), '5h/7d');
+  assert.equal(quotaWindowsFromSnapshot({ hudConfig: { showMonthlyQuota: 'true' } }, {}), '5h/mo');
+  assert.equal(quotaWindowsFromSnapshot(
     { hudConfig: { showMonthlyQuota: false } },
     { KIMI_HUD_SHOW_MONTHLY_QUOTA: '1' },
-  ), true);
-  assert.equal(showMonthlyQuotaFromSnapshot(
+  ), '5h/mo');
+  assert.equal(quotaWindowsFromSnapshot(
     { hudConfig: { showMonthlyQuota: true } },
     { KIMI_HUD_SHOW_MONTHLY_QUOTA: '0' },
-  ), false);
-  assert.equal(showMonthlyQuotaFromSnapshot(
+  ), '5h/7d');
+  assert.equal(quotaWindowsFromSnapshot(
     { hudConfig: { showMonthlyQuota: true } },
     { KIMI_HUD_SHOW_MONTHLY_QUOTA: 'bogus' },
-  ), true);
+  ), '5h/mo');
 });
 
 test('runtime snapshot skips the remaining sources once the deadline is spent', () => {
@@ -220,7 +235,7 @@ test('runtime passes context-matching quota and monthly preference to render and
       managedPluginDisabled: () => false,
       readPayload: async () => payload(),
       captureRuntimeSnapshot: () => ({
-        hudConfig: { showMonthlyQuota: true },
+        hudConfig: { quotaWindows: '5h/7d/mo' },
         configTomlText: configText,
         tuiTomlText: '',
         quota: cachedQuota,
@@ -244,7 +259,7 @@ test('runtime passes context-matching quota and monthly preference to render and
   // The matching cache is shown as current quota.
   assert.ok(result.line.includes('5h ███        31%'));
   assert.ok(result.line.includes('7d ██         25%'));
-  assert.match(result.line, /mo █+ +60%/);
+  assert.match(result.line, /mo █+ +60\.0%/);
   assert.doesNotMatch(result.line, /\(kimi|code 20%/);
 });
 
@@ -942,7 +957,7 @@ display_name = "DeepSeek V4.1 Flash"
     },
   });
   assert.equal(usageRefresh.target.credentialFingerprint, target.credentialFingerprint);
-  assert.match(result.line, /OpenCode Go 5h [█ ]+1% ~2h30m · 7d [█ ]+4% ~2d14h · mo [█ ]+2%/);
+  assert.match(result.line, /OpenCode Go 5h [█ ]+1% ~2h30m · 7d [█ ]+4% ~2d14h · mo [█ ]+2\.0%/);
   assert.doesNotMatch(result.line, /Balance|quota/i);
 });
 
