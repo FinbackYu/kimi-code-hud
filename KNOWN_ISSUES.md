@@ -1,6 +1,6 @@
 # Known issues
 
-- Last verified: 2026-12-23
+- Last verified: 2026-12-24
 - HUD behavior baseline: `v0.9.8` (`13d69cf`)
 - Kimi Code baseline: `2.11.0` (`5ee2c92e37516b7cb4dbc3315d1e6de9959caee2`)
 
@@ -419,15 +419,48 @@ Beta-renderer HUD frame was exercised.
 byte-identical to 2.10.2. The 2.11.0 fullscreen items (dialog panels for
 `/status` / `/usage` / `/mcp` and `/model` / `/secondary-model`, pointer and
 image affordances) stay inside the opt-in Beta `New fullscreen renderer`.
-`theme = auto` switching only changes host palette selection. No real 2.11.0
-default, fallback, resize, reload, failure or Beta-renderer HUD frame was
-exercised.
+`theme = auto` switching only changes host palette selection. At that review,
+no real 2.11.0 default, fallback, resize, reload, failure or Beta-renderer HUD
+frame had been exercised (partially closed by the 2026-12-24 update below).
 
-Still open: resize behavior, `/reload-tui`, and failure-frame fallback are
-not yet exercised. The classic conhost window could not be produced on this
-host (every console delegates to Windows Terminal, including elevated
-launches), so the row covers Windows Terminal only. macOS Terminal/iTerm2
-and Linux PTY rows remain unrecorded.
+2026-12-24 update — partial 2.11.0 live verification including the Beta
+renderer: official `kimi` 2.11.0 binary on macOS arm64, fullscreen `tui_mode`
+driven through a Python `pty` harness with isolated `HOME` and `KIMI_CODE_HOME`
+and a dummy local model provider (no real model streaming), comparing
+`tui_dom` off and on (`[experimental.cli] tui_dom` in the isolated config):
+
+- Line 1 refresh and capture: observed — a test command emitting a counter on
+  line 1 plus an extra second line advanced at roughly the host's 1-second
+  cadence on both renderers, with the second line discarded; its RGB
+  foreground (`38;2;40;200;120`) survived cell rendering on both.
+- Real HUD line 1, line 2 context ownership and idle resize: observed — with
+  `bin/kimi-hud.mjs` as `status_line.command`, both renderers produced the
+  same HUD line 1 and right-aligned host `context: 0% (0/195k)` line 2.
+  Resizing 100 → 60 → 100 columns truncated line 1 to `...` and restored it
+  without crowding out `context:`.
+- `/model` overlay: observed — legacy fullscreen opens `/model` as a docked
+  panel above the editor while `tui_dom` opens it as a centered modal dialog;
+  footer lines 1 and 2 stay visible at the bottom and keep refreshing in both.
+- Footer drag-selection boundary: in `tui_dom`, TUI mouse drag-selection
+  excludes the footer because upstream wraps it in `UserSelectGutter` with
+  `userSelect: 'none'` (locked by upstream footer-element and
+  selection-boundary tests). This is host chrome design, not a HUD defect;
+  terminal-level forced selection or tmux copy-mode reads screen cells
+  directly and bypasses it. Note `tui_dom` changes only apply after restart.
+
+Still unverified on 2.11.0: HUD frames during real model streaming, unset-mode
+default launch, tmux `-CC` / Termux / `TERM=dumb` fallback,
+`KIMI_CODE_TUI_FULL_SCREEN=0`, `/reload-tui`, failure-frame fallback, and
+Windows/Linux Beta-renderer rows. Upstream `main` after 2.11.0 (#6728) adds a
+native DOM branch to `footer.ts`; that unreleased change is not part of the
+2.11.0 baseline and needs review when released.
+
+Still open: live resize during model streaming, `/reload-tui`, and
+failure-frame fallback are not yet exercised. The classic conhost window
+could not be produced on this host (every console delegates to Windows
+Terminal, including elevated launches), so the Windows row covers Windows
+Terminal only. macOS Terminal/iTerm2 streaming/default-matrix and Linux rows
+remain unrecorded.
 
 Acceptance criteria:
 
@@ -435,8 +468,8 @@ Acceptance criteria:
   env-gated wording is obsolete); ✅ 2026-09-18 via the then-current switch (host 2.0.0, WT 1.24, Win11)
 - on 2.11.0, exercise stable-default fullscreen, tmux -CC / Termux /
   `TERM=dumb` fallback, and `KIMI_CODE_TUI_FULL_SCREEN=0`; source-reviewed, live acceptance open
-- verify line 1 refresh, line 2 context ownership, resize, reload, and fallback; — line 1 refresh ✅, line 2 ownership ✅; resize/reload/fallback still open
-- record the terminal/OS matrix without weakening the 220ms HUD budget. — Windows row recorded ✅; macOS/Linux rows pending
+- verify line 1 refresh, line 2 context ownership, resize, reload, and fallback; — line 1 refresh ✅, line 2 ownership ✅, idle resize on macOS Beta renderer ✅ (2026-12-24); streaming resize/reload/fallback still open
+- record the terminal/OS matrix without weakening the 220ms HUD budget. — Windows row recorded ✅; partial macOS 2.11.0 Beta PTY row recorded 2026-12-24; Linux and remaining macOS rows pending
 
 ## KI-9: Unknown providers could be shown as managed Kimi quota
 
