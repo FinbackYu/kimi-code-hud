@@ -116,21 +116,81 @@ test('monthly windows render pace delta against calendar-cycle time progress', (
   }));
   assert.ok(normal.endsWith(' │ 5h ██         25% ~2h18m · mo ███        37.0% (-13.0%)'));
 
-  // Pace colors: muted <= +5pp, yellow +6..+15pp, red > +15pp; stale dims the whole window.
-  const ansi = (used_ratio, fetchedAt = now) => renderHud(baseCtx({
-    now,
+  // Bar-only pace colors by estimated days of early exhaustion (31-day cycle):
+  // <=0d green, <1d yellow, <2d light red, <3d medium red, >=3d deep red.
+  const GREEN = '\x1b[38;2;166;227;161m';
+  const YELLOW = '\x1b[38;2;249;226;175m';
+  const RED_LIGHT = '\x1b[38;2;255;208;214m';
+  const RED_MID = '\x1b[38;2;248;113;113m';
+  const RED_DEEP = '\x1b[38;2;220;38;38m';
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const startMs = Date.parse('2026-12-10T00:00:00Z'); // reset 2027-01-10 minus one month
+  const atForPace = (used_ratio, daysEarly) => startMs + used_ratio * (31 - daysEarly) * DAY_MS;
+  const ansiBar = (used_ratio, daysEarly, extra = {}) => {
+    const at = atForPace(used_ratio, daysEarly);
+    return renderHud(baseCtx({
+      now: at,
+      color: true,
+      quota: {
+        fetchedAt: at,
+        monthly: { total: { usedRatio: used_ratio, resetAt: reset_time } },
+      },
+      ...extra,
+    }))[0];
+  };
+  assert.ok(ansiBar(0.5, 0).includes(`${GREEN}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 0.5).includes(`${YELLOW}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 0.99).includes(`${YELLOW}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 1).includes(`${RED_LIGHT}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 1.99).includes(`${RED_LIGHT}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 2).includes(`${RED_MID}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 2.99).includes(`${RED_MID}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 3).includes(`${RED_DEEP}█████\x1b[0m`));
+  assert.ok(ansiBar(0.5, 8).includes(`${RED_DEEP}█████\x1b[0m`));
+  assert.ok(ansiBar(1, 5).includes(`${RED_DEEP}██████████\x1b[0m`)); // 100% used early -> deep red
+  assert.ok(ansiBar(0.5, 3, { theme: 'light' }).includes('\x1b[38;2;153;27;27m'));
+
+  // Only the bar carries pace color: suffix is muted gray and compact pct keeps standard styling.
+  const lightRedLine = ansiBar(0.5, 1.5);
+  assert.ok(lightRedLine.endsWith('50.0% \x1b[38;2;147;153;178m(+2.4%)\x1b[0m'));
+  const [compactLine] = renderHud(baseCtx({
+    now: atForPace(0.65, -2), // trailing time -> green pace, but absolute 65% >= 60%
+    layout: 'compact',
     color: true,
     quota: {
-      fetchedAt,
-      monthly: { total: { usedRatio: used_ratio, resetAt: reset_time } },
+      fetchedAt: atForPace(0.65, -2),
+      monthly: { total: { usedRatio: 0.65, resetAt: reset_time } },
     },
-  }))[0];
-  assert.ok(ansi(0.5).includes('\x1b[38;2;147;153;178m(0.0%)\x1b[0m'));
-  assert.ok(ansi(0.56).includes('\x1b[38;2;249;226;175m(+6.0%)\x1b[0m'));
-  assert.ok(ansi(0.66).includes('\x1b[38;2;243;139;168m(+16.0%)\x1b[0m'));
-  const stale = ansi(0.66, now - QUOTA_STALE_MARK_MS - 1);
-  assert.match(stale.replace(/\x1b\[[0-9;]*m/g, ''), /66\.0% \(\+16\.0%\) \[stale\]$/);
-  assert.doesNotMatch(stale, /38;2;243;139;168m/);
+  }));
+  assert.ok(compactLine.includes(`${YELLOW}65.0%\x1b[0m`)); // compact pct keeps numberLevelColor
+  assert.match(compactLine, /65\.0%\x1b\[0m \x1b\[38;2;147;153;178m\([+-][0-9.]+%\)\x1b\[0m$/);
+  assert.doesNotMatch(compactLine, /38;2;166;227;161m/); // no green bar color in compact
+
+  // High absolute usage still paints green when lasting past reset (85% used at 90% elapsed).
+  const lateNow = Date.parse('2027-01-06T21:36:00Z');
+  const [lateLine] = renderHud(baseCtx({
+    now: lateNow,
+    color: true,
+    quota: { fetchedAt: lateNow, monthly: { total: { usedRatio: 0.85, resetAt: reset_time } } },
+  }));
+  assert.ok(lateLine.includes(`${GREEN}████████\x1b[0m`));
+
+  // Fallback without resetAt keeps absolute-usage bar colors (>=60% yellow).
+  const [noReset] = renderHud(baseCtx({
+    now,
+    color: true,
+    quota: { fetchedAt: now, monthly: { total: { usedRatio: 0.65, resetAt: null } } },
+  }));
+  assert.ok(noReset.includes(`${YELLOW}██████\x1b[0m`));
+
+  const staleAt = atForPace(0.5, 4);
+  const [stale] = renderHud(baseCtx({
+    now: staleAt,
+    color: true,
+    quota: { fetchedAt: staleAt - QUOTA_STALE_MARK_MS - 1, monthly: { total: { usedRatio: 0.5, resetAt: reset_time } } },
+  }));
+  assert.match(stale.replace(/\x1b\[[0-9;]*m/g, ''), /50\.0% \([+-][0-9.]+%\) \[stale\]$/);
+  assert.doesNotMatch(stale, /38;2;(220;38;38|248;113;113|255;208;214|166;227;161|249;226;175)m/);
 
   // Calendar month-end clamping: Feb 28 / Feb 29 / Dec 31 start (all 31-day cycles,
   // 3/31 = 9.68% elapsed at day 3), never Date month-rollover into the wrong month.

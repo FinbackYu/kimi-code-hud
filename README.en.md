@@ -88,13 +88,50 @@ The precise rules per segment (sample acceptance, wire derivation paths, fail-cl
 - Git prefers the host payload's branch. On Kimi Code 2.5+ this can show a remote session's branch. The dirty `*` still comes from a local probe, which now runs only after a local symbolic HEAD is verified; a locally unverifiable path stays branch-only. A remote path that also names a local repository can still borrow its dirty state because the payload has no environment marker ([KI-2](KNOWN_ISSUES.md#ki-2-git-is-lower-fidelity-than-the-built-in-footer));
 - Quota renders and refreshes only for models attributable to `managed:kimi-code`; provider balances/costs/usage windows fail closed on unknown currency, custom proxies, unknown models, mixed-provider ledgers, or a display name shared across providers;
 - Session cost is computed locally against the official price tables checked on **2026-08-09**, always `≈` (no server-side tool fees, taxes, or discounts); DeepSeek cache-hit tokens are conservatively priced as misses until the host maps that field, so its estimate can run high;
-- Usage coloring: <60% green / <85% yellow / ≥85% red; lines wider than 200 visible characters degrade normal→compact automatically.
+- Bars and compact percentages color by absolute usage by default: <60% green / <85% yellow / ≥85% red (except `mo` bars — see the next section). Lines wider than 200 visible characters degrade normal→compact automatically.
 
 In 2.7.0, a side-channel `kind = "prediction"` request neither advances the main turn's activity nor replaces its model/thinking, while its real `usageScope = "prediction"` tokens remain in Session Cost. TTFT follows the host from `generate` entry (including request-build), and TPS uses the stream ending at `decoder.end()`. Three real 2.7.0 turns have been sampled, leaving the 250ms / 1000 t/s thresholds unchanged. See the [2.7.0 review](docs/upstream-2.7.0-review.md).
 
 Kimi Code 2.9.0 adds durable `tools.settled` and turn-level model attribution without bringing tool content, paths or model lists into the HUD. Gemini thoughts tokens are counted as reported output. Fullscreen is now the stable default; built-in worktree and `detached` labels retain the HUD's documented degradation. See the [2.9.0 review](docs/upstream-2.9.0-review.md).
 
 Kimi Code 2.10.2 retains the 10-field status-line payload, 300ms deadline and footer ownership, while fixing host execution of Windows commands containing double quotes. The wire manifest drops 68 → 64 by removing four `token_counting.*` entries the HUD never consumed; managed quota fields and `managed:kimi-code` attribution stay intact. See the [2.10.2 review](docs/upstream-2.10.2-review.md).
+
+### Quota windows and mo bar colors
+
+Three-window `5h / 7d / mo` plans default to `5h/mo` (`quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` switches to `5h/7d` or `5h/7d/mo`). Short windows like `5h` keep their integer percentage plus reset countdown (`5h 25% ~2h18m`); `mo` replaces the long day countdown with a one-decimal percentage plus a pace delta, and uses **bar color** to show whether your current average burn rate will exhaust the monthly quota before reset:
+
+![mo monthly bar pace color tiers](docs/media/mo-pace-levels.png)
+
+**How to read the `mo` text** (for example `mo ▓ 37.0% (-2.5%)`):
+
+- `37.0%` is the used quota share to one decimal place (capped at `99.9%` while below 100%).
+- `(-2.5%)` is the **pace delta** = `used% − elapsed cycle time%`, rendered in muted gray. Negative or zero means usage trails time progress (headroom); positive means burning ahead of time. For instance, 37.0% used against ~39.5% of time elapsed gives `-2.5%`.
+- Cycle start is derived by subtracting one calendar month from the API's `resetAt` (clamping the day to the target month's last day, e.g. Mar 31 → Feb 28/29), never a fixed 30-day guess. Elapsed time is computed continuously in milliseconds; usage figures refresh on the 60s cache TTL. If `resetAt` is missing, invalid or already past, `mo` falls back to the countdown (`~reset`) or bare percentage.
+
+**How `mo` bar colors are graded** (bars only — independent of absolute usage level):
+
+Quota run-out is extrapolated at a constant burn rate equal to the average from cycle start to now:
+
+```text
+Days until exhaustion = elapsed days ÷ used quota ratio
+Estimated days early = cycle length in days − days until exhaustion
+```
+
+`Estimated days early ≤ 0` means usage lasts until after reset at the current average rate; larger positive values exhaust sooner. Reaching 100% used grades as deep red by the days remaining to reset; 0% used is green. Time math uses exact milliseconds rather than whole-day truncation. Tiers (exact boundaries enter the next tier):
+
+| Bar color | Estimated days early | Dark hex | Light hex |
+|---|---|---|---|
+| Green | `≤ 0` days (lasts to reset) | `#A6E3A1` | `#0E7A38` |
+| Amber / yellow | `> 0` and `< 1` day | `#F9E2AF` | `#D97706` |
+| Light red | `≥ 1` and `< 2` days | `#FFD0D6` | `#F87171` |
+| Medium red | `≥ 2` and `< 3` days | `#F87171` | `#DC2626` |
+| Deep red | `≥ 3` days | `#DC2626` | `#991B1B` |
+
+Scope and fallbacks:
+
+- **Bars only are tinted**: in normal layout `37.0%` keeps the default foreground and the `(±N.N%)` suffix stays muted gray. Compact layout has no bar, so its `mo` percentage reverts to absolute-usage coloring (<60% default / 60% to <85% yellow / ≥85% red). Managed `mo`, `mo code` and provider `mo` windows all behave this way.
+- **Unchanged windows**: `5h` and `7d` bars always color by absolute usage, and `mo` bars fall back to absolute usage colors (<60% green / <85% yellow / ≥85% red) when `resetAt` is unavailable. Stale data dims the whole window.
+- **Extrapolation behavior**: early in the cycle, average-rate extrapolation is sensitive to short bursts (e.g. spending 1% of a month's quota in the first hour extrapolates to running out within days and turns deep red for a while). As more time elapses, bursts average out and the estimate stabilizes.
 
 ## How it works
 
@@ -148,7 +185,7 @@ Manual troubleshooting: `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kim
 
 **No Cache segment?** It stays omitted while no complete `step.end` usage falls within the last 30 minutes. The first valid step is enough to show it; five samples are not required. The value is token-weighted over the newest five main-agent model steps inside that 30-minute window rather than cumulative session history. Older steps stop counting, and a new prompt does not revive them. After upgrades, a bounded restoration (at most 1 MiB of the wire tail) rebuilds the recent window once.
 
-**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: three-window `5h / 7d / mo` plans default to `5h/mo`, switchable via `quotaWindows` to `5h/7d` or all three `5h/7d/mo`, while two-window `5h / mo` plans always show both. Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. Instead of a long day countdown, `mo` windows show a one-decimal percentage plus a pace delta `mo ▓ 36.9% (-2.5%)`: used% minus elapsed cycle time% (cycle start derived by subtracting one calendar month from `resetAt`, not a fixed 30-day guess). Negative means usage trails time (comfortable), positive means burning ahead; the delta dims up to +5pp, turns yellow for +6 to +15pp and red above +15pp, and dims with the whole window when stale. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
+**No quota segment?** First check whether the active model comes from a third-party provider (models added via `/provider` never show quota — the API covers the managed subscription only) and whether its model config resolves explicitly to `managed:kimi-code`; an unknown provider fails closed. For managed models, the section is omitted until a valid cache exists. The 0.43.1 response serves ratios under `usages`: three-window `5h / 7d / mo` plans default to `5h/mo`, switchable via `quotaWindows` to `5h/7d` or all three `5h/7d/mo`, while two-window `5h / mo` plans always show both. Normal layout uses bars and compact layout retains the selected windows without bars; the monthly kimi/code split is omitted. `mo` shows a one-decimal percentage plus a muted-gray pace delta (e.g. `mo 37.0% (-2.5%)`), and its bar color grades by estimated days of early exhaustion — full rules in "Segment details → [Quota windows and mo bar colors](#quota-windows-and-mo-bar-colors)". Stale windows dim as a whole. Upgrading invalidates old quota caches; the next successful refresh restores the display. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-quota` (silent) and check `~/.kimi-code-hud/quota.json`.
 
 **No provider balance or usage windows?** The HUD selects an adapter by the **official host of the provider's `base_url`**, not by the provider name: check the [support matrix](#provider-balance--usage) first, then confirm the credential — an `api_key`, or — on Kimi Code 2.0.1+ — an `api_key_env` naming a non-empty environment variable (mutually exclusive; the HUD re-reads the variable by name on every resolution and never stores or logs its value; an unset or empty variable stays hidden by design, with no fallback to another credential). Nothing renders before the first detached refresh lands; a 401/403 clears the old cache and hides, while transport failures back off. A balance and the local `Session Cost ≈` are independent: once the complete usage ledger is ready, cost can appear alone with a known currency even when the balance is unavailable. Run `node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs --refresh-provider-usage <provider name>` silently and then inspect `~/.kimi-code-hud/provider-usage/`.
 

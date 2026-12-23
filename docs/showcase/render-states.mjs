@@ -191,7 +191,42 @@ const STATES = [
     ctx: ctx({ metrics: { ttftMs: undefined, compactionMs: 8_000 } }),
   },
 
-  /* 配额水位（条色随用量：绿 <60%，黄 60–85%，红 ≥85%） */
+  /* 配额水位（5h/7d 条色随用量：绿 <60%，黄 60–85%，红 ≥85%；mo 按预计提前耗尽天数分色） */
+  {
+    id: 'mo-pace-ok',
+    group: '配额水位',
+    label: 'mo 预计不提前耗尽 · 绿条',
+    note: '预计提前 ≤0 天（能撑到重置）为绿；此例提前 -5 天（时间进度 58.1%、用量 50.0%）',
+    ctx: ctx({ metrics: null, payload: { model: 'K3.1 Pro', cwd: '', gitBranch: null }, quota: { windows: [], monthly: { total: { usedRatio: 18 / 36, resetAt: iso(NOW + 13 * DAY) } } } }),
+  },
+  {
+    id: 'mo-pace-warn',
+    group: '配额水位',
+    label: 'mo 预计提前 <1 天耗尽 · 黄条',
+    note: 'mo 柱体按本周期平均烧速外推的预计提前耗尽天数着色（此例约提前 0.5 天），差值后缀统一暗灰',
+    ctx: ctx({ metrics: null, payload: { model: 'K3.1 Pro', cwd: '', gitBranch: null }, quota: { windows: [], monthly: { total: { usedRatio: 18 / 30.5, resetAt: iso(NOW + 13 * DAY) } } } }),
+  },
+  {
+    id: 'mo-pace-light',
+    group: '配额水位',
+    label: 'mo 提前 1~2 天耗尽 · 淡红',
+    note: '预计提前 1~2 天耗尽为淡红（此例约提前 1.5 天）',
+    ctx: ctx({ metrics: null, payload: { model: 'K3.1 Pro', cwd: '', gitBranch: null }, quota: { windows: [], monthly: { total: { usedRatio: 18 / 29.5, resetAt: iso(NOW + 13 * DAY) } } } }),
+  },
+  {
+    id: 'mo-pace-mid',
+    group: '配额水位',
+    label: 'mo 提前 2~3 天耗尽 · 中红',
+    note: '预计提前 2~3 天耗尽为中红（此例约提前 2.5 天）',
+    ctx: ctx({ metrics: null, payload: { model: 'K3.1 Pro', cwd: '', gitBranch: null }, quota: { windows: [], monthly: { total: { usedRatio: 18 / 28.5, resetAt: iso(NOW + 13 * DAY) } } } }),
+  },
+  {
+    id: 'mo-pace-deep',
+    group: '配额水位',
+    label: 'mo 提前 ≥3 天耗尽 · 深红',
+    note: '预计提前 3 天及以上耗尽为深红（此例约提前 4 天）',
+    ctx: ctx({ metrics: null, payload: { model: 'K3.1 Pro', cwd: '', gitBranch: null }, quota: { windows: [], monthly: { total: { usedRatio: 18 / 27, resetAt: iso(NOW + 13 * DAY) } } } }),
+  },
   {
     id: 'quota-warn',
     group: '配额水位',

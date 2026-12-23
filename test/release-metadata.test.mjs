@@ -15,11 +15,13 @@ const PUBLIC_SHOWCASE_SOURCES = [
   'docs/showcase/render-states.mjs',
   'docs/showcase/startup-page.html',
   'docs/showcase/states-gallery.html',
+  'docs/showcase/mo-pace-levels.html',
   'docs/showcase/hud-states.js',
 ];
 const PUBLIC_SHOWCASE_IMAGES = [
   'docs/media/hud-demo.png',
   'docs/media/hud-states.png',
+  'docs/media/mo-pace-levels.png',
 ];
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 

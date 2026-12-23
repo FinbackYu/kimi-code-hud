@@ -34,6 +34,9 @@ const DARK = {
   barRed: rgb(243, 139, 168), //  #F38BA8
   barYellow: rgb(249, 226, 175), // #F9E2AF
   barGreen: rgb(166, 227, 161), // #A6E3A1
+  barRedLight: rgb(255, 208, 214), // #FFD0D6 — mo pace: 1..2d early
+  barRedMid: rgb(248, 113, 113), //   #F87171 — mo pace: 2..3d early
+  barRedDeep: rgb(220, 38, 38), //    #DC2626 — mo pace: >=3d early
   barTrack: bgRgb(69, 71, 90), //  #45475A
 };
 
@@ -53,6 +56,9 @@ const LIGHT = {
   barRed: rgb(185, 28, 28), //                #B91C1C — host light error
   barYellow: rgb(217, 119, 6), //             #D97706 — matches the badge amber
   barGreen: rgb(14, 122, 56), //              #0E7A38 — host light success
+  barRedLight: rgb(248, 113, 113), //         #F87171 — mo pace: 1..2d early
+  barRedMid: rgb(220, 38, 38), //             #DC2626 — mo pace: 2..3d early
+  barRedDeep: rgb(153, 27, 27), //            #991B1B — mo pace: >=3d early
   barTrack: `${ESC}48;5;251m`, //             256-gray empty track
 };
 
@@ -167,7 +173,7 @@ function numberLevelColor(frac, C) {
  * @param {number} frac
  * @param {boolean} color
  * @param {object} [C] palette (default DARK)
- * @param {{dim?: boolean}} [opts]
+ * @param {{dim?: boolean, fillColor?: string}} [opts] fillColor overrides the usage-graded fill
  * @returns {string}
  */
 export function bar(frac, color, C = DARK, opts = {}) {
@@ -181,8 +187,9 @@ export function bar(frac, color, C = DARK, opts = {}) {
     const fill = filled > 0 ? `${C.muted}${solid}${RESET}` : '';
     return `${fill}${C.barTrack}${track}${RESET}`;
   }
-  if (track.length === 0) return colorize(color, levelColor(clamped, C), solid + track);
-  return `${levelColor(clamped, C)}${solid}${RESET}${C.barTrack}${track}${RESET}`;
+  const fillColor = opts.fillColor || levelColor(clamped, C);
+  if (track.length === 0) return colorize(color, fillColor, solid + track);
+  return `${fillColor}${solid}${RESET}${C.barTrack}${track}${RESET}`;
 }
 
 /**
@@ -484,14 +491,17 @@ function cacheSegment({ metrics, color, C }) {
   return cache.stale === true ? colorize(color, C.muted, text) : text;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
- * Pacing suffix for monthly windows: `(±N.N%)` is used% minus elapsed-time% of
- * the billing cycle, so negative/zero reads as trailing time and positive as
- * burning ahead. Cycle length comes from subtracting one calendar month from
- * resetAt (day clamped to the target month's last day), not a fixed 30-day
- * guess. Returns null when resetAt is missing, invalid or already past so the
- * caller falls back to the plain countdown. Quiet muted within +5pp; yellow
- * up to +15pp, red above that.
+ * Monthly pacing info for the bar color and `(±N.N%)` suffix. Cycle length
+ * comes from subtracting one calendar month from resetAt (day clamped to the
+ * target month's last day), not a fixed 30-day guess. The suffix text is
+ * used% minus elapsed-time%; the bar color grades by estimated days of early
+ * exhaustion at the cycle's average burn rate (runOut = elapsed / usedRatio):
+ * <=0d green (lasts to reset), <1d yellow, <2d light red, <3d medium red,
+ * >=3d deep red. Returns null when resetAt is missing, invalid or already past
+ * so the caller falls back to the plain countdown and usage-level bar color.
  */
 function monthlyPace(entry, fraction, now, C) {
   if (!entry || typeof entry.resetAt !== 'string') return null;
@@ -513,22 +523,30 @@ function monthlyPace(entry, fraction, now, C) {
   );
   const durationMs = endMs - startMs;
   if (durationMs <= 0) return null;
-  const elapsed = Math.max(0, Math.min(1, (now - startMs) / durationMs));
+  const elapsedMs = Math.max(0, Math.min(durationMs, now - startMs));
+  const elapsed = elapsedMs / durationMs;
   const rounded = Math.round((fraction - elapsed) * 1000) / 10;
   const delta = rounded === 0 ? 0 : rounded;
   const text = `(${delta > 0 ? '+' : ''}${delta.toFixed(1)}%)`;
-  const level = delta > 15 ? C.barRed : delta > 5 ? C.barYellow : C.muted;
+  const daysEarly = fraction > 0 && elapsedMs > 0
+    ? durationMs / DAY_MS - elapsedMs / fraction / DAY_MS
+    : 0;
+  if (!Number.isFinite(daysEarly)) return null;
+  const level = daysEarly <= 0
+    ? C.barGreen
+    : daysEarly < 1 ? C.barYellow : daysEarly < 2 ? C.barRedLight : daysEarly < 3 ? C.barRedMid : C.barRedDeep;
   return { text, level };
 }
 
 /**
  * One ratio window as `5h ▓▓░░ 31% ~2h18m` (or `mo ▓▓░░ 31.0% (-4.0%)` for monthly
- * windows with a computable cycle): the gauge bar (dropped in compact layout,
- * where the percentage takes over the level-color signal), the used
- * percentage (one decimal place on mo), and the reset countdown or monthly
- * pace delta. Stale windows dim as a whole. Shared by the managed-quota segment
- * and provider usage windows so every ratio window renders identically
- * regardless of its source.
+ * windows with a computable cycle): the gauge bar (dropped in compact layout),
+ * the used percentage (one decimal place on mo), and the reset countdown or
+ * monthly pace delta. Only monthly bars are colored by estimated days of early
+ * exhaustion; the monthly delta suffix uses muted gray and percentages keep
+ * their standard colors. Stale windows dim as a whole. Shared by the
+ * managed-quota segment and provider usage windows so every ratio window
+ * renders identically regardless of its source.
  */
 function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, now, C }) {
   const fraction = quotaFraction(entry);
@@ -540,7 +558,7 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
   const pace = isMonthly ? monthlyPace(entry, fraction, now, C) : null;
   const countdown = pace ? null : formatCountdown(entry.resetAt, now);
   const plainSuffix = pace ? ` ${pace.text}` : countdown ? ` ${countdown}` : '';
-  const suffix = pace && useLevelColor ? ` ${colorize(color, pace.level, pace.text)}` : plainSuffix;
+  const suffix = pace && useLevelColor ? ` ${colorize(color, C.muted, pace.text)}` : plainSuffix;
   const dim = (text) => colorize(color, C.muted, text);
   if (layout === 'compact') {
     const level = numberLevelColor(fraction, C);
@@ -550,9 +568,10 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
   if (stale) {
     // The dim gauge is self-styled, so its resets cut a whole-segment wrap
     // short — label and trailing figures dim around it instead.
-    return `${dim(`${label} `)}${bar(fraction, color, C, { dim: true })}${dim(` ${pct}${plainSuffix}`)}`;
+    return `${dim(`${label} `)}${bar(fraction, color, C, { dim: true })}${dim(` ${pct}${suffix}`)}`;
   }
-  return `${label} ${bar(fraction, useLevelColor, C)} ${pct}${suffix}`;
+  const barOpts = pace ? { fillColor: pace.level } : {};
+  return `${label} ${bar(fraction, useLevelColor, C, barOpts)} ${pct}${suffix}`;
 }
 
 function quotaSegment({ layout, quota, color, now, C, quotaWindows }) {
