@@ -1,0 +1,13 @@
+{"type":"config.update","modelAlias":"kimi-code/k3","thinkingEffort":"high","time":1785456000000}
+{"type":"turn.prompt","origin":{"kind":"user"},"time":1785456001000}
+{"type":"llm.request","kind":"loop","time":1785456002000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":20,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":900,"llmStreamDurationMs":1000},"time":1785456003000}
+{"type":"llm.request","kind":"loop","time":1785456004000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":30,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":800,"llmStreamDurationMs":1000},"time":1785456005000}
+{"type":"llm.request","kind":"loop","time":1785456006000}
+{"type":"context.append_loop_event","event":{"type":"step.end","turnId":"redacted","usage":{"inputOther":100,"output":40,"inputCacheRead":300,"inputCacheCreation":100},"finishReason":"tool_use","llmFirstTokenLatencyMs":700,"llmStreamDurationMs":1000},"time":1785456007000}
+{"type":"llm.request","kind":"loop","time":1785456008000}
+{"type":"auto_review.ancestry_recorded","agentId":"main","callDecisions":{"call-211":{"decision":"allow","reason":"MUST_NOT_RENDER_211_AUTH"}},"time":1785456008100}
+{"type":"auto_review.decision","agentId":"main","turnId":9,"toolCallId":"call-211","toolName":"Bash","triggerPolicy":"auto_review","model":"review-model-redacted","decision":"deny","risk":"high","reason":"MUST_NOT_RENDER_211_REASON","durationMs":120,"time":1785456008200}
+{"type":"prompt.steered","agentId":"main","promptIds":["prompt-211"],"content":[{"type":"text","text":"MUST_NOT_RENDER_211_STEER"}],"steeredAt":"2026-07-31T00:00:08.300Z","time":1785456008300}
+{"type":"turn.ended","agentId":"main","turnId":9,"reason":"blocked","error":{"code":"prompt_hook_blocked","message":"MUST_NOT_RENDER_211_BLOCK","retryable":false},"durationMs":25,"continuation":"turn","promptIds":["prompt-211"],"time":1785456008400}

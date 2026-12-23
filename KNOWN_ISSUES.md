@@ -2,7 +2,7 @@
 
 - Last verified: 2026-12-23
 - HUD behavior baseline: `v0.9.7` (`6e1d1e8`)
-- Kimi Code baseline: `2.10.2` (`817e5b32b960ccadee1bf0bbd5aea499bd9f4fed`)
+- Kimi Code baseline: `2.11.0` (`5ee2c92e37516b7cb4dbc3315d1e6de9959caee2`)
 
 This file tracks open footer parity problems, information boundaries, and
 resolved compatibility or security constraints worth keeping as regression
@@ -191,7 +191,7 @@ Affected upstream slot: `model` / status-line payload
 The built-in footer renders the host's in-memory session state
 (`state.thinkingEffort`), so it always shows the current runtime effort. The
 custom status line has no such field: `StatusLinePayload` (10 fields,
-unchanged through 2.10.2) carries no thinking-effort entry.
+unchanged through 2.11.0) carries no thinking-effort entry.
 
 In-session switches: the original finding, verified against 0.34.0 wires, was
 that a switch emits no local event the HUD could read. That is no longer true:
@@ -415,6 +415,14 @@ Beta `tui_dom` / `KIMI_CODE_EXPERIMENTAL_TUI_DOM` renderer remains opt-in and
 restart-scoped. No real 2.10.2 default, fallback, resize, reload, failure or
 Beta-renderer HUD frame was exercised.
 
+2.11.0 review: `status-line-command.ts`, `footer.ts` and `tui/config.ts` are
+byte-identical to 2.10.2. The 2.11.0 fullscreen items (dialog panels for
+`/status` / `/usage` / `/mcp` and `/model` / `/secondary-model`, pointer and
+image affordances) stay inside the opt-in Beta `New fullscreen renderer`.
+`theme = auto` switching only changes host palette selection. No real 2.11.0
+default, fallback, resize, reload, failure or Beta-renderer HUD frame was
+exercised.
+
 Still open: resize behavior, `/reload-tui`, and failure-frame fallback are
 not yet exercised. The classic conhost window could not be produced on this
 host (every console delegates to Windows Terminal, including elevated
@@ -425,7 +433,7 @@ Acceptance criteria:
 
 - launch Kimi Code with fullscreen `tui_mode` in a real PTY (the 0.38.0
   env-gated wording is obsolete); ✅ 2026-09-18 via the then-current switch (host 2.0.0, WT 1.24, Win11)
-- on 2.10.2, exercise stable-default fullscreen, tmux -CC / Termux /
+- on 2.11.0, exercise stable-default fullscreen, tmux -CC / Termux /
   `TERM=dumb` fallback, and `KIMI_CODE_TUI_FULL_SCREEN=0`; source-reviewed, live acceptance open
 - verify line 1 refresh, line 2 context ownership, resize, reload, and fallback; — line 1 refresh ✅, line 2 ownership ✅; resize/reload/fallback still open
 - record the terminal/OS matrix without weakening the 220ms HUD budget. — Windows row recorded ✅; macOS/Linux rows pending
@@ -859,7 +867,7 @@ countdowns, freshness and expiry. No real credentials or user data were used.
 
 ## KI-20: Git status probe still runs repository-configured clean filters
 
-Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.10.2)
+Status: fixed in v0.8.5 (PR #50); real host acceptance pending (2.2.0–2.11.0)
 
 Affected area: Git dirty probe / untrusted workspace execution
 

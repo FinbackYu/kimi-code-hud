@@ -6,6 +6,14 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Advance the audited compatibility baseline from Kimi Code 2.10.2 to 2.11.0
+  (250 target-side commits): retain the unchanged 10-field status-line and
+  managed-quota contracts, cover the 64 → 66 manifest growth (`auto_review.*`)
+  and the lazy `turn.prompt` / blocked `turn.ended` journal timing with new
+  fixtures (`docs/upstream-2.11.0-review.md`).
+
 ## [0.9.7] - 2026-12-23
 
 ### Changed
