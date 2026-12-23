@@ -1,7 +1,7 @@
 # HUD capabilities
 
 - Last verified: 2026-12-23
-- HUD behavior baseline: `v0.9.7` (`6e1d1e8`)
+- HUD behavior baseline: `v0.9.8` (`13d69cf`)
 - Kimi Code baseline: `2.11.0` (`5ee2c92e37516b7cb4dbc3315d1e6de9959caee2`)
 - Release status (2026-12-23): 2.11.0 is the audited source/fixture baseline.
   The 2.10.2 → 2.11.0 range is non-linear: 250 target-side commits / 2,508
