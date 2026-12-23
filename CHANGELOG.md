@@ -8,6 +8,12 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Always render the speed and Cache segments instead of omitting them when
+  empty: speed shows a muted `⚡ -- t/s` placeholder (natural text width, no
+  padding) and `Cache` holds a fixed 9-character width (`Cache --%` muted
+  placeholder before the first sample, `Cache  5%` / `Cache 90%` two-column
+  number field after). `Cache` never inserts, drops or changes width, so it
+  never shifts the quota columns to its right.
 - Keep settled throughput figures and `Cache N%` from fading away on idle:
   the last median TPS, settled `gen` total and `compacted` duration no longer
   dim after the 60-second settle grace and hold the normal color until a live

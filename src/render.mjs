@@ -428,7 +428,7 @@ function speedSegment({ layout, metrics, color, now, C }) {
   if (metrics && compacted && layout !== 'compact') return `compacted ${compacted}`;
   if (metrics && genSettled) return `⚡ gen ${genSettled}`;
   const ttft = metrics ? formatTtft(metrics.ttftMs) : null;
-  return ttft ? `TTFT ${ttft}` : null;
+  return ttft ? `TTFT ${ttft}` : colorize(color, C.muted, '⚡ -- t/s');
 }
 
 /**
@@ -446,6 +446,12 @@ function fleetLabel(count, includesMain) {
   return `${count} ${count === 1 ? 'agent' : 'agents'}`;
 }
 
+/**
+ * Fixed-width 9-char cache slot: the placeholder `Cache --%`, two-column
+ * right-aligned percentages (`Cache  5%`) and two-digit values (`Cache 90%`)
+ * all measure 9 visible characters, so the segment never inserts, drops or
+ * changes width once rendered. Placeholder is muted to read as "no data yet".
+ */
 function cacheSegment({ metrics, color, C }) {
   const cache = metrics?.cache;
   if (
@@ -455,9 +461,10 @@ function cacheSegment({ metrics, color, C }) {
     cache.hitRate < 0 ||
     cache.hitRate > 1
   ) {
-    return null;
+    return colorize(color, C.muted, 'Cache --%');
   }
-  const text = `Cache ${Math.min(99, Math.round(cache.hitRate * 100))}%`;
+  const pct = String(Math.min(99, Math.round(cache.hitRate * 100))).padStart(2, ' ');
+  const text = `Cache ${pct}%`;
   return cache.stale === true ? colorize(color, C.muted, text) : text;
 }
 

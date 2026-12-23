@@ -65,6 +65,13 @@ window.HUD_STATES = [
     "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(147,153,178)\">[goal&nbsp;1&nbsp;turn]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
   },
   {
+    "id": "slot-placeholder",
+    "group": "速度槽位",
+    "label": "会话未开始 · 占位显示",
+    "note": "无数据时速度槽显示暗灰 ⚡ -- t/s 占位（不锁槽宽），Cache 恒 9 字符暗灰 Cache --% 占位",
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;kimi-code-hud&nbsp;git:(main)&nbsp;│&nbsp;<span style=\"color:rgb(147,153,178)\">⚡️&nbsp;--&nbsp;t/s</span>&nbsp;│&nbsp;<span style=\"color:rgb(147,153,178)\">Cache&nbsp;--%</span>&nbsp;│&nbsp;5h&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;47%&nbsp;~2h43m&nbsp;·&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;41.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-17.1%)</span>"
+  },
+  {
     "id": "gen",
     "group": "速度槽位",
     "label": "生成中 · gen 45s",
@@ -104,35 +111,35 @@ window.HUD_STATES = [
     "group": "配额水位",
     "label": "mo 预计不提前耗尽 · 绿条",
     "note": "预计提前 ≤0 天（能撑到重置）为绿；此例提前 -5 天（时间进度 58.1%、用量 50.0%）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">█████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;50.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-8.1%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(166,227,161)\">█████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;50.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(-8.1%)</span>"
   },
   {
     "id": "mo-pace-warn",
     "group": "配额水位",
     "label": "mo 预计提前 <1 天耗尽 · 黄条",
     "note": "mo 柱体按本周期平均烧速外推的预计提前耗尽天数着色（此例约提前 0.5 天），差值后缀统一暗灰",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(249,226,175)\">█████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;59.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(+1.0%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(249,226,175)\">█████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;59.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(+1.0%)</span>"
   },
   {
     "id": "mo-pace-light",
     "group": "配额水位",
     "label": "mo 提前 1~2 天耗尽 · 淡红",
     "note": "预计提前 1~2 天耗尽为淡红（此例约提前 1.5 天）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(255,208,214)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;61.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(+3.0%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(255,208,214)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;61.0%&nbsp;<span style=\"color:rgb(147,153,178)\">(+3.0%)</span>"
   },
   {
     "id": "mo-pace-mid",
     "group": "配额水位",
     "label": "mo 提前 2~3 天耗尽 · 中红",
     "note": "预计提前 2~3 天耗尽为中红（此例约提前 2.5 天）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(248,113,113)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;63.2%&nbsp;<span style=\"color:rgb(147,153,178)\">(+5.1%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(248,113,113)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;63.2%&nbsp;<span style=\"color:rgb(147,153,178)\">(+5.1%)</span>"
   },
   {
     "id": "mo-pace-deep",
     "group": "配额水位",
     "label": "mo 提前 ≥3 天耗尽 · 深红",
     "note": "预计提前 3 天及以上耗尽为深红（此例约提前 4 天）",
-    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(220,38,38)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;66.7%&nbsp;<span style=\"color:rgb(147,153,178)\">(+8.6%)</span>"
+    "html": "<span style=\"color:rgb(108,112,134)\">[Always&nbsp;Ask]</span>&nbsp;<span style=\"color:rgb(137,180,250)\">K3.1&nbsp;Pro</span>&nbsp;max&nbsp;│&nbsp;⚡️&nbsp;52&nbsp;t/s&nbsp;·&nbsp;TTFT&nbsp;10.2s&nbsp;│&nbsp;Cache&nbsp;98%&nbsp;│&nbsp;mo&nbsp;<span style=\"color:rgb(220,38,38)\">██████</span><span style=\"background:rgb(69,71,90)\">&nbsp;&nbsp;&nbsp;&nbsp;</span>&nbsp;66.7%&nbsp;<span style=\"color:rgb(147,153,178)\">(+8.6%)</span>"
   },
   {
     "id": "quota-warn",
