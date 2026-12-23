@@ -29,7 +29,6 @@ import {
   colorFromEnv,
   layoutFromSnapshot,
   permissionNamesFromSnapshot,
-  quotaWindowsFromSnapshot,
 } from './runtime-snapshot.mjs';
 import { resolveTheme } from './theme.mjs';
 import { resolveThinkingLevel } from './thinking.mjs';
@@ -238,7 +237,6 @@ export async function renderStatusLine({
     fallbackGitBranch,
     layout: layoutFromSnapshot(snapshot, env),
     permissionNames: permissionNamesFromSnapshot(snapshot, env),
-    quotaWindows: quotaWindowsFromSnapshot(snapshot, env),
     color: colorFromEnv(env),
     theme: resolveTheme({ env, tuiTomlText: snapshot.tuiTomlText }),
     now,

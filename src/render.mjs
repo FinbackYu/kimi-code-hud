@@ -574,7 +574,7 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
   return `${label} ${bar(fraction, useLevelColor, C, barOpts)} ${pct}${suffix}`;
 }
 
-function quotaSegment({ layout, quota, color, now, C, quotaWindows }) {
+function quotaSegment({ layout, quota, color, now, C }) {
   if (!quota) return null;
   // The age contract lives in quota.mjs so rendering and the refresh
   // scheduler share one boundary: fresh figures render normally, stale ones
@@ -608,17 +608,10 @@ function quotaSegment({ layout, quota, color, now, C, quotaWindows }) {
     ? formatWindow('mo code', quota.monthly.code)
     : null;
   const monthly = total || code;
-  // Plans missing one of the selected windows fall back to the one they report.
-  if (quotaWindows === '5h/7d') {
-    if (weekly) parts.push(weekly);
-    else if (monthly) parts.push(monthly);
-  } else if (quotaWindows === '5h/7d/mo') {
-    if (weekly) parts.push(weekly);
-    if (monthly) parts.push(monthly);
-  } else {
-    if (monthly) parts.push(monthly);
-    else if (weekly) parts.push(weekly);
-  }
+  // Upstream retired weekly (7d) limits in favor of 5h + monthly; show weekly
+  // only as a fallback when a response carries no monthly window.
+  if (monthly) parts.push(monthly);
+  else if (weekly) parts.push(weekly);
   if (parts.length === 0) return null;
   const text = parts.join(stale ? dim(' · ') : ' · ');
   if (!stale) return text;
@@ -780,7 +773,6 @@ function buildSegments(layout, ctx) {
  * @param {object} ctx.payload stdin snapshot from the host
  * @param {object|null} ctx.quota context-verified schema-v3 quota cache
  *   (weekly/windows plus the fetchedAt the age contract is checked against)
- * @param {string} [ctx.quotaWindows] '5h/mo' (default) | '5h/7d' | '5h/7d/mo' selection on plans that report both
  * @param {object|object[]|null} ctx.providerUsage normalized provider facts
  * @param {object|null} ctx.metrics {tps, tpsStale, ttftMs, thinkingLevel, thinkingProvisional, goal, swarmMode, towerMode, cache, tpsTotal, tpsAgents, activeAgents, mainSpeed, mainActive, turnStartedAt, genSettledMs, genSettledAt, compactingSince, compactionMs, compactedAt, tasks}
  * @param {boolean} ctx.gitDirty
