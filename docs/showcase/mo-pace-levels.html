@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>mo 月度配额柱体色阶</title>
+<!--
+  README 配图源：mo 柱体「预计提前耗尽天数」五档色阶说明图。
+  HUD 行取自 hud-states.js（由 node docs/showcase/render-states.mjs 生成），
+  本页只做左侧说明标注与排版；导出到 docs/media/mo-pace-levels.png 走 export-assets.py。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: transparent; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+  .window { display: inline-block; min-width: 1000px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.12); background: #ffffff; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 40px; padding: 12px 18px; border-bottom: 1px solid #e5e7eb; color: #111827; }
+  .head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .head span { font-size: 12px; color: #6b7280; }
+  .term { padding: 14px 18px; background: #181825; color: #cdd6f4; font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace; font-size: 14px; }
+  .row { display: flex; align-items: center; gap: 24px; padding: 5px 0; }
+  .meta { width: 430px; flex-shrink: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .meta-title { font-size: 13px; color: #e5e7eb; display: flex; align-items: center; gap: 7px; }
+  .meta-title strong { font-weight: 600; }
+  .rule { font-weight: 400; color: #b8bed0; font-size: 12px; margin-left: 4px; }
+  .meta-sub { font-size: 11px; color: #9399b2; margin-top: 2px; padding-left: 17px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+  .hud { white-space: nowrap; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="head"><h2>mo 月度配额柱体色阶</h2><span>按本周期平均烧速外推的预计提前耗尽天数分级（31 天周期示例）</span></div>
+  <div class="term" id="stack"></div>
+</div>
+<script src="hud-states.js"></script>
+<script>
+const TIERS = [
+  { id: 'mo-pace-ok',   tier: '绿色',   rule: '预计提前 ≤ 0 天（能撑到重置）', sub: '示例提前 -5.0 天', hex: '#A6E3A1' },
+  { id: 'mo-pace-warn', tier: '琥珀黄', rule: '预计提前 0 ~ 1 天',             sub: '示例提前 +0.5 天', hex: '#F9E2AF' },
+  { id: 'mo-pace-light',tier: '淡红',   rule: '预计提前 1 ~ 2 天',             sub: '示例提前 +1.5 天', hex: '#FFD0D6' },
+  { id: 'mo-pace-mid',  tier: '中红',   rule: '预计提前 2 ~ 3 天',             sub: '示例提前 +2.5 天', hex: '#F87171' },
+  { id: 'mo-pace-deep', tier: '深红',   rule: '预计提前 ≥ 3 天',               sub: '示例提前 +4.0 天', hex: '#DC2626' },
+];
+const byId = Object.fromEntries((window.HUD_STATES || []).map(s => [s.id, s]));
+document.getElementById('stack').innerHTML = TIERS
+  .filter(t => byId[t.id])
+  .map(t => `<div class="row">
+      <div class="meta">
+        <div class="meta-title"><span class="dot" style="background:${t.hex}"></span><strong>${t.tier}</strong><span class="rule">${t.rule}</span></div>
+        <div class="meta-sub">${t.sub} · 色值 ${t.hex}</div>
+      </div>
+      <div class="hud">${byId[t.id].html}</div>
+    </div>`).join('');
+</script>
+</body>
+</html>

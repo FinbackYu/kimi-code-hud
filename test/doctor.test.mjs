@@ -931,7 +931,7 @@ test('bin --help documents the doctor entry point and monthly quota switch', () 
   assert.equal(result.status, 0);
   assert.match(result.stdout, /--doctor/);
   assert.match(result.stdout, /--share/);
-  assert.match(result.stdout, /KIMI_HUD_SHOW_MONTHLY_QUOTA=1/);
+  assert.match(result.stdout, /KIMI_HUD_QUOTA_WINDOWS=5h\/mo/);
 });
 
 test('opencode-go usage windows: official target reports cache state; proxy hides by design', () => {

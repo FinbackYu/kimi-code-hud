@@ -48,14 +48,26 @@ export function layoutFromSnapshot(snapshot, env = process.env) {
     : 'normal';
 }
 
-/** Monthly quota beside a weekly window is opt-in. Env 1/0 beats config.json;
- * unknown values fall through to config, whose default keeps triple plans at
- * 5h/7d. Plans without a weekly window keep their monthly window regardless. */
-export function showMonthlyQuotaFromSnapshot(snapshot, env = process.env) {
-  const override = env.KIMI_HUD_SHOW_MONTHLY_QUOTA;
-  if (override === '1') return true;
-  if (override === '0') return false;
-  return snapshot?.hudConfig?.showMonthlyQuota === true;
+export const QUOTA_WINDOW_MODES = Object.freeze(['5h/mo', '5h/7d', '5h/7d/mo']);
+
+const isQuotaWindowMode = (value) => QUOTA_WINDOW_MODES.includes(value);
+
+/** Companion quota windows on plans reporting both weekly and monthly limits.
+ * Env KIMI_HUD_QUOTA_WINDOWS beats config.json quotaWindows; unknown values fall
+ * through to config. Legacy showMonthlyQuota / KIMI_HUD_SHOW_MONTHLY_QUOTA map
+ * to 5h/mo (true / 1) or 5h/7d (false / 0). Default is 5h/mo; render.mjs falls
+ * back when a plan lacks one of the selected windows. */
+export function quotaWindowsFromSnapshot(snapshot, env = process.env) {
+  if (isQuotaWindowMode(env.KIMI_HUD_QUOTA_WINDOWS)) return env.KIMI_HUD_QUOTA_WINDOWS;
+  const configured = snapshot?.hudConfig?.quotaWindows;
+  if (isQuotaWindowMode(configured)) return configured;
+  const legacyEnv = env.KIMI_HUD_SHOW_MONTHLY_QUOTA;
+  if (legacyEnv === '1') return '5h/mo';
+  if (legacyEnv === '0') return '5h/7d';
+  const legacy = snapshot?.hudConfig?.showMonthlyQuota;
+  if (legacy === true) return '5h/mo';
+  if (legacy === false) return '5h/7d';
+  return '5h/mo';
 }
 
 /** Permission badge wording: 'official' mirrors the host's 0.40.0+

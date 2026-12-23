@@ -6,6 +6,19 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Default three-window Kimi subscription plans back to `5h/mo` via a new
+  `quotaWindows` / `KIMI_HUD_QUOTA_WINDOWS` setting (`5h/mo` default, `5h/7d`,
+  `5h/7d/mo`), still honoring legacy `showMonthlyQuota` / `KIMI_HUD_SHOW_MONTHLY_QUOTA`.
+  Monthly `mo` windows (managed and provider) now show one-decimal percentages and
+  a pace delta `(±N.N%)` — used ratio minus elapsed cycle-time share derived from
+  a calendar month before `resetAt` — instead of the multi-day countdown. Only
+  monthly bars are colored by estimated days of early exhaustion at the
+  cycle-average burn rate: green ≤0d (lasts to reset), yellow <1d, light red <2d,
+  medium red <3d, deep red ≥3d, falling back to absolute usage colors when
+  `resetAt` is unavailable. The `(±N.N%)` suffix is muted gray.
+
 ## [0.9.6] - 2026-12-22
 
 ### Changed

@@ -116,15 +116,16 @@ def set_png_author(path, author):
 
 
 def public_targets():
-    """返回仅面向公开 README 的两个导出目标。"""
+    """返回仅面向公开 README 的导出目标。"""
     return [
         (HERE / "startup-page.html", ROOT / "docs" / "media" / "hud-demo.png", None),
         (HERE / "states-gallery.html", ROOT / "docs" / "media" / "hud-states.png", 56),
+        (HERE / "mo-pace-levels.html", ROOT / "docs" / "media" / "mo-pace-levels.png", None),
     ]
 
 
 def export_pngs(hud_version, cli_version):
-    """用既有 Playwright 截图链生成两张公开 PNG。"""
+    """用既有 Playwright 截图链生成公开 PNG。"""
     try:
         from playwright.sync_api import sync_playwright
     except ModuleNotFoundError as error:
@@ -168,7 +169,7 @@ def parse_args():
     parser.add_argument(
         "--metadata-only",
         action="store_true",
-        help="只为现有两张 docs/media PNG 规范化 Author 元数据",
+        help="只为现有 docs/media 公开 PNG 规范化 Author 元数据",
     )
     return parser.parse_args()
 

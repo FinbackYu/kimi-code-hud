@@ -4,8 +4,9 @@
 | --- | --- |
 | `startup-page.html` | Kimi Code 启动页 1:1 像素复刻；加载 2s 后 HUD 行按真实 `renderHud()` 输出轮播（`?static` 关闭，点击状态栏暂停/继续） |
 | `states-gallery.html` | 展示页：启动页 1:1 复刻（含对话与输入框），line 3 起堆叠核心 HUD 状态（`GALLERY_IDS` 挑选，无文字说明） |
+| `mo-pace-levels.html` | README 说明配图：mo 柱体「预计提前耗尽天数」五档色阶（左侧中文规则与色值标注 + 右侧真实 HUD 行） |
 | `render-states.mjs` | 状态定义 + 生成器；把各状态 ctx 喂给真实 `src/render.mjs`，ANSI 转 HTML |
-| `hud-states.js` | 生成产物（勿手改，随库跟踪），上面两个页面都从这里取 HUD 行；release-metadata 测试逐字节校验它与生成器输出一致 |
+| `hud-states.js` | 生成产物（勿手改，随库跟踪），上面各展示页都从这里取 HUD 行；release-metadata 测试逐字节校验它与生成器输出一致 |
 
 ## 更新流程
 
@@ -25,9 +26,9 @@ node docs/showcase/render-states.mjs
 node docs/showcase/render-states.mjs && python3 docs/showcase/export-assets.py
 ```
 
-重新生成公开仓库中的两张 PNG：`docs/media/hud-demo.png` 与 `docs/media/hud-states.png`，并随发布 commit 提交；确认头图 `hud-states.png` 标题栏显示新 HUD 版本、欢迎框 Version 字段与 `CAPABILITIES.md` 的 Kimi Code 基线一致。导出器会从 `kimi.plugin.json` 读取 `author`，以标准 PNG `tEXt` 块写入 `Author` 元数据。
+重新生成公开仓库中的三张 PNG：`docs/media/hud-demo.png`、`docs/media/hud-states.png` 与 `docs/media/mo-pace-levels.png`，并随发布 commit 提交；确认头图 `hud-states.png` 标题栏显示新 HUD 版本、欢迎框 Version 字段与 `CAPABILITIES.md` 的 Kimi Code 基线一致。导出器会从 `kimi.plugin.json` 读取 `author`，以标准 PNG `tEXt` 块写入 `Author` 元数据。
 
-如果像素已经正确、只需为现有两张 PNG 补齐或刷新作者元数据，可运行：
+如果像素已经正确、只需为现有公开 PNG 补齐或刷新作者元数据，可运行：
 
 ```bash
 python3 docs/showcase/export-assets.py --metadata-only
