@@ -25,7 +25,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const outFlag = process.argv.indexOf('--out');
 const OUT = outFlag === -1 ? join(HERE, 'hud-states.js') : resolve(process.argv[outFlag + 1]);
 
-/** 固定时钟，保证每次生成的文案（~2h43m、gen 45s 等）完全一致。 */
+/** 固定时钟，保证每次生成的文案（~2h30m、gen 45s 等）完全一致。 */
 const NOW = Date.parse('2026-08-01T09:30:00.000Z');
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -56,7 +56,7 @@ const baseQuota = {
   // 隐藏（src/quota.mjs quotaAge）。fixture 必须带新鲜时间戳，否则状态墙所有
   // 行静默丢失配额段（v0.8.3–v0.8.4 的 README 图正是这样丢的）。
   fetchedAt: NOW - 30_000,
-  windows: [{ label: '5h', used: 47, limit: 100, resetAt: iso(NOW + 2 * HOUR + 43 * MIN) }],
+  windows: [{ label: '5h', used: 47, limit: 100, resetAt: iso(NOW + 2 * HOUR + 30 * MIN) }],
   weekly: { used: 41, limit: 100, resetAt: iso(NOW + 2 * DAY + 12 * HOUR) },
   monthly: { total: { used: 41, limit: 100, resetAt: iso(NOW + 13 * DAY) } },
 };
@@ -379,14 +379,14 @@ const rows = STATES.map(toRow);
 /* states-gallery 状态示例堆叠专用徽标变体：共 6 行——yolo / auto 组各有一行
  * 用新官方称呼（[Ask When Needed] / [Never Ask]），其余四行经 permissionNames:
  * 'short' 覆盖保留旧短徽标（[yolo] / [auto]），两种措辞同图对照。配额条颜色
- * 与行序同步递进：yolo 组四行全部绿条，auto 组两行顺次黄条（5h 72%）、
- * 红条（5h 93%）。
+ * 与行序同步递进（5h 柱体按预计提前耗尽分钟数着色）：yolo 组四行全部绿条，
+ * auto 组两行顺次琥珀黄条（5h 82% · 提前约 5.5 分钟）、深红条（5h 98% · 提前约 40 分钟）。
  * 以 原id@模式 为 id 追加生成，startup-page 轮播引用的原始状态不受影响；
  * 条目可写成 { id, ctx } 在徽标之外做额外覆盖 */
 const GALLERY_BADGES = {
   yolo: [
-    // 短徽标行：冻结 gen 总时长 5m32s；额度覆盖回绿条（5h 47%），红条让给末行
-    { id: 'quota-crit', ctx: { permissionNames: 'short', quota: { windows: [{ label: '5h', used: 47, limit: 100, resetAt: iso(NOW + 2 * HOUR + 43 * MIN) }] } } },
+    // 短徽标行：冻结 gen 总时长 5m32s；额度覆盖回绿条（5h 47%，时间进度 50%）
+    { id: 'quota-crit', ctx: { permissionNames: 'short', quota: { windows: [{ label: '5h', used: 47, limit: 100, resetAt: iso(NOW + 2 * HOUR + 30 * MIN) }] } } },
     // 短徽标行：compacted 8s（与上行同宽，前两段边界完全对齐）
     { id: 'compacted', ctx: { permissionNames: 'short' } },
     // 短徽标行 + [tower] 徽标：徽标槽亮出 tower，速度槽维持单人 TTFT
@@ -395,10 +395,10 @@ const GALLERY_BADGES = {
     'gen',
   ],
   auto: [
-    // 官方称呼行：[swarm] 徽标 + 舰队总速；顺路展示黄条（5h 72%）
-    { id: 'swarm', ctx: { quota: { windows: [{ label: '5h', used: 72, limit: 100, resetAt: iso(NOW + 58 * MIN) }] } } },
-    // 短徽标行：[goal] 长徽标 + 全图唯一红条（5h 93%）收尾
-    { id: 'goal-active', ctx: { permissionNames: 'short', quota: { windows: [{ label: '5h', used: 93, limit: 100, resetAt: iso(NOW + 21 * MIN) }] } } },
+    // 官方称呼行：[swarm] 徽标 + 舰队总速；顺路展示琥珀黄条（5h 82%，预计提前约 5.5 分钟）
+    { id: 'swarm', ctx: { quota: { windows: [{ label: '5h', used: 82, limit: 100, resetAt: iso(NOW + 58 * MIN + 30 * 1000) }] } } },
+    // 短徽标行：[goal] 长徽标 + 全图深红条（5h 98%，预计提前约 40 分钟）收尾
+    { id: 'goal-active', ctx: { permissionNames: 'short', quota: { windows: [{ label: '5h', used: 98, limit: 100, resetAt: iso(NOW + 45 * MIN + 30 * 1000) }] } } },
   ],
 };
 for (const [mode, items] of Object.entries(GALLERY_BADGES)) {

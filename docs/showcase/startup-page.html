@@ -210,7 +210,7 @@
 /* 版本默认常量：HUD_VERSION 与 kimi.plugin.json 的 version 一致，CLI_VERSION 与
    CAPABILITIES.md 的 Kimi Code baseline 一致；export-assets.py 导出时以
    ?hudver=…&cliver=… 注入覆盖，standalone 打开（无参数）即显示默认值 */
-const HUD_VERSION = '0.9.8';
+const HUD_VERSION = '0.9.9';
 const CLI_VERSION = '2.11.0';
 const params = new URLSearchParams(location.search);
 const hudver = params.get('hudver') || HUD_VERSION;
@@ -265,7 +265,7 @@ const CONFIG = {
     ],
     /* 配额条：label 前缀、pct 百分比、eta 剩余时间、fill/track 颜色 */
     quotas: [
-      { label: '5h', pct: 47, eta: '~2h43m',  fill: 'var(--green)', track: 'var(--green-track)' },
+      { label: '5h', pct: 47, eta: '~2h30m',  fill: 'var(--green)', track: 'var(--green-track)' },
       { label: 'mo', pct: '41.0', eta: '<span style="color:#9399b2">(-17.1%)</span>', fill: 'var(--green)', track: 'var(--green-track)' },
     ],
     /* 右下角 context 行（留空则隐藏） */

@@ -229,7 +229,7 @@
 /* 版本默认常量：与 startup-page.html 一致（HUD_VERSION 取 kimi.plugin.json 的
    version，CLI_VERSION 取 CAPABILITIES.md 的 Kimi Code baseline）；
    export-assets.py 导出时以 ?hudver=…&cliver=… 注入覆盖，standalone 打开即默认 */
-const HUD_VERSION = '0.9.8';
+const HUD_VERSION = '0.9.9';
 const CLI_VERSION = '2.11.0';
 const params = new URLSearchParams(location.search);
 const hudver = params.get('hudver') || HUD_VERSION;
@@ -243,16 +243,17 @@ document.getElementById('version').textContent = cliver;
  * 且四个 │ 边界与右缘逐级右移、从不回退（枚举全部 720 种排列，本序是唯一
  * 零回退解）：前两行短徽标同宽、前两个边界完全对齐，之后徽标逐行加长，
  * 形成平滑阶梯而非随机参差。
- * 6 行按徽标与配额条双重分组：前四行 yolo 琥珀徽标 + 绿条（[tower] 徽标插在
- * 第三行），后两行 auto 亮红徽标，配额条顺次黄条（5h 72%）、红条（5h 93%）；
+ * 6 行按徽标与配额条双重分组：前四行 yolo 琥珀徽标 + 5h 绿条（pace ≤0 提前，
+ * [tower] 徽标插在第三行），后两行 auto 亮红徽标，5h 柱体顺次琥珀黄条（82% ·
+ * 提前约 5.5 分钟）、深红条（98% · 提前约 40 分钟）；
  * yolo / auto 组各有一行用新官方称呼，其余保留旧短徽标（见 GALLERY_BADGES） */
 const GALLERY_IDS = [
-  'quota-crit@yolo', // [yolo] 短徽标 · 冻结 gen 总时长 5m32s · 绿条 —— 129 字符，最短
-  'compacted@yolo',  // [yolo] 短徽标（与上行同宽，前两段边界完全对齐）· compacted 8s · 绿条 —— 132
-  'tower@yolo',      // [yolo] 短徽标 + [tower] 徽标 · TTFT 10.2s · 绿条 —— 138
-  'gen@yolo',        // [Ask When Needed] 官方称呼 · gen 45s · 脏工作区 · 绿条 —— 139
-  'swarm@auto',      // [Never Ask] 官方称呼 + [swarm] 徽标 · 舰队总速（⚡ 156 t/s (3 agents @52)）· 黄条（5h 72%）—— 144
-  'goal-active@auto',// [auto] + [goal 3/10 turns] 长徽标 · gen 1m15s · 红条（5h 93%）—— 145，最长
+  'quota-crit@yolo', // [yolo] 短徽标 · 冻结 gen 总时长 5m32s · 5h 绿条
+  'compacted@yolo',  // [yolo] 短徽标（与上行同宽，前两段边界完全对齐）· compacted 8s · 5h 绿条
+  'tower@yolo',      // [yolo] 短徽标 + [tower] 徽标 · TTFT 10.2s · 5h 绿条
+  'gen@yolo',        // [Ask When Needed] 官方称呼 · gen 45s · 脏工作区 · 5h 绿条
+  'swarm@auto',      // [Never Ask] 官方称呼 + [swarm] 徽标 · 舰队总速（⚡ 156 t/s (3 agents @52)）· 5h 琥珀黄条（82%）
+  'goal-active@auto',// [auto] + [goal 3/10 turns] 长徽标 · gen 1m15s · 5h 深红条（98%）
 ];
 const byId = Object.fromEntries((window.HUD_STATES || []).map(s => [s.id, s]));
 document.getElementById('line1').innerHTML = (byId.startup || {}).html || '';
