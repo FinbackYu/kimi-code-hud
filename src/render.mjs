@@ -33,9 +33,9 @@ const DARK = {
   barRed: rgb(243, 139, 168), //  #F38BA8
   barYellow: rgb(249, 226, 175), // #F9E2AF
   barGreen: rgb(166, 227, 161), // #A6E3A1
-  barRedLight: rgb(255, 208, 214), // #FFD0D6 — mo pace: 1..2d early
-  barRedMid: rgb(248, 113, 113), //   #F87171 — mo pace: 2..3d early
-  barRedDeep: rgb(220, 38, 38), //    #DC2626 — mo pace: >=3d early
+  barRedLight: rgb(255, 208, 214), // #FFD0D6 — pace bar: light red
+  barRedMid: rgb(248, 113, 113), //   #F87171 — pace bar: medium red
+  barRedDeep: rgb(220, 38, 38), //    #DC2626 — pace bar: deep red
   barTrack: bgRgb(69, 71, 90), //  #45475A
 };
 
@@ -55,9 +55,9 @@ const LIGHT = {
   barRed: rgb(185, 28, 28), //                #B91C1C — host light error
   barYellow: rgb(217, 119, 6), //             #D97706 — matches the badge amber
   barGreen: rgb(14, 122, 56), //              #0E7A38 — host light success
-  barRedLight: rgb(248, 113, 113), //         #F87171 — mo pace: 1..2d early
-  barRedMid: rgb(220, 38, 38), //             #DC2626 — mo pace: 2..3d early
-  barRedDeep: rgb(153, 27, 27), //            #991B1B — mo pace: >=3d early
+  barRedLight: rgb(248, 113, 113), //         #F87171 — pace bar: light red
+  barRedMid: rgb(220, 38, 38), //             #DC2626 — pace bar: medium red
+  barRedDeep: rgb(153, 27, 27), //            #991B1B — pace bar: deep red
   barTrack: `${ESC}48;5;251m`, //             256-gray empty track
 };
 
@@ -469,6 +469,36 @@ function cacheSegment({ metrics, color, C }) {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
+const FIVE_HOUR_MS = 5 * 60 * MINUTE_MS;
+
+/** Early-exhaustion bar palette shared by `mo` and `5h` (thresholds in the caller's unit). */
+function paceLevelColor(early, thresholds, C) {
+  return early <= 0
+    ? C.barGreen
+    : early < thresholds[0] ? C.barYellow : early < thresholds[1] ? C.barRedLight : early < thresholds[2] ? C.barRedMid : C.barRedDeep;
+}
+
+/**
+ * 5h bar pace color: same linear burn-rate extrapolation as `mo` on a fixed
+ * 5-hour cycle (`start = resetAt - 5h`), graded by estimated minutes of early
+ * exhaustion. Thresholds 10/20/30 minutes are exactly 1/30, 2/30 and 3/30 of a
+ * 5-hour cycle — the same cycle fractions as 1/2/3 days on a 30-day month.
+ * Returns null when resetAt is missing, invalid or past so the bar falls back
+ * to absolute usage-level color. Countdown and percentage text are unchanged.
+ */
+function fiveHourPaceLevel(entry, fraction, now, C) {
+  if (!entry || typeof entry.resetAt !== 'string') return null;
+  const endMs = Date.parse(entry.resetAt);
+  if (!Number.isFinite(endMs) || endMs <= now) return null;
+  const startMs = endMs - FIVE_HOUR_MS;
+  const elapsedMs = Math.max(0, Math.min(FIVE_HOUR_MS, now - startMs));
+  const earlyMinutes = fraction > 0 && elapsedMs > 0
+    ? (FIVE_HOUR_MS - elapsedMs / fraction) / MINUTE_MS
+    : 0;
+  if (!Number.isFinite(earlyMinutes)) return null;
+  return paceLevelColor(earlyMinutes, [10, 20, 30], C);
+}
 
 /**
  * Monthly pacing info for the bar color and `(±N.N%)` suffix. Cycle length
@@ -509,9 +539,7 @@ function monthlyPace(entry, fraction, now, C) {
     ? durationMs / DAY_MS - elapsedMs / fraction / DAY_MS
     : 0;
   if (!Number.isFinite(daysEarly)) return null;
-  const level = daysEarly <= 0
-    ? C.barGreen
-    : daysEarly < 1 ? C.barYellow : daysEarly < 2 ? C.barRedLight : daysEarly < 3 ? C.barRedMid : C.barRedDeep;
+  const level = paceLevelColor(daysEarly, [1, 2, 3], C);
   return { text, level };
 }
 
@@ -519,11 +547,12 @@ function monthlyPace(entry, fraction, now, C) {
  * One ratio window as `5h ▓▓░░ 31% ~2h18m` (or `mo ▓▓░░ 31.0% (-4.0%)` for monthly
  * windows with a computable cycle): the gauge bar (dropped in compact layout),
  * the used percentage (one decimal place on mo), and the reset countdown or
- * monthly pace delta. Only monthly bars are colored by estimated days of early
- * exhaustion; the monthly delta suffix uses muted gray and percentages keep
- * their standard colors. Stale windows dim as a whole. Shared by the
- * managed-quota segment and provider usage windows so every ratio window
- * renders identically regardless of its source.
+ * monthly pace delta. `mo` and `5h` bars are colored by estimated early
+ * exhaustion (days for mo, minutes for 5h); other bars use absolute usage.
+ * The monthly delta suffix uses muted gray and percentages keep their
+ * standard colors. Stale windows dim as a whole. Shared by the managed-quota
+ * segment and provider usage windows so every ratio window renders
+ * identically regardless of its source.
  */
 function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, now, C }) {
   const fraction = quotaFraction(entry);
@@ -547,7 +576,8 @@ function formatUsageWindow({ label, entry, stale, layout, color, useLevelColor, 
     // short — label and trailing figures dim around it instead.
     return `${dim(`${label} `)}${bar(fraction, color, C, { dim: true })}${dim(` ${pct}${suffix}`)}`;
   }
-  const barOpts = pace ? { fillColor: pace.level } : {};
+  const barLevel = pace ? pace.level : label === '5h' ? fiveHourPaceLevel(entry, fraction, now, C) : null;
+  const barOpts = barLevel ? { fillColor: barLevel } : {};
   return `${label} ${bar(fraction, useLevelColor, C, barOpts)} ${pct}${suffix}`;
 }
 

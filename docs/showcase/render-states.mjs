@@ -198,7 +198,7 @@ const STATES = [
     ctx: ctx({ metrics: { ttftMs: undefined, compactionMs: 8_000 } }),
   },
 
-  /* 配额水位（5h/7d 条色随用量：绿 <60%，黄 60–85%，红 ≥85%；mo 按预计提前耗尽天数分色） */
+  /* 配额水位（5h/mo 柱体按预计提前耗尽分色：mo 按天、5h 按分钟；7d 兜底与其他窗口按绝对用量 <60% 绿 / <85% 黄 / ≥85% 红） */
   {
     id: 'mo-pace-ok',
     group: '配额水位',
@@ -237,18 +237,25 @@ const STATES = [
   {
     id: 'quota-warn',
     group: '配额水位',
-    label: '5h 配额 72% · 黄条',
-    note: '60–85% 区间配额条变黄',
+    label: '5h 用量 72% 落后时间 · 绿条',
+    note: '时间已过约 80.7%、用量 72%，预计能撑到重置（提前 ≤0 分钟绿）；柱体不再按绝对用量变黄',
     ctx: ctx({ quota: { windows: [{ label: '5h', used: 72, limit: 100, resetAt: iso(NOW + 58 * MIN) }] } }),
+  },
+  {
+    id: 'quota-5h-pace-warn',
+    group: '配额水位',
+    label: '5h 预计提前 <10 分钟 · 琥珀黄',
+    note: '5h 按提前耗尽分钟数分档（≤0 绿 / <10 分钟黄 / <20 淡红 / <30 中红 / ≥30 深红）；此例约提前 4.6 分钟',
+    ctx: ctx({ quota: { windows: [{ label: '5h', used: 65, limit: 100, resetAt: iso(NOW + 108 * MIN) }] } }),
   },
   {
     id: 'quota-crit',
     group: '配额水位',
-    label: '5h 配额 93% · 红条',
-    note: '≥85% 配额条变红；速度槽展示任务结束后的冻结 gen 总时长（正常亮度驻留，不再随空闲变灰）',
+    label: '5h 预计提前 ~74 分钟 · 深红',
+    note: '时间已过 70%（210/300 分钟）、用量 93%，外推提前约 74 分钟见底（≥30 分钟深红）；速度槽为落定 gen 时长（正常亮度驻留）',
     ctx: ctx({
       metrics: { genSettledMs: 332_000, genSettledAt: NOW - 3 * MIN },
-      quota: { windows: [{ label: '5h', used: 93, limit: 100, resetAt: iso(NOW + 21 * MIN) }] },
+      quota: { windows: [{ label: '5h', used: 93, limit: 100, resetAt: iso(NOW + 90 * MIN) }] },
     }),
   },
   {

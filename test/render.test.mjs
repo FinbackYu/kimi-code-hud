@@ -313,6 +313,94 @@ test('formatCountdown formats d/h/m and reset states', () => {
   assert.equal(formatCountdown('garbage', NOW), null);
 });
 
+test('5h bars grade by estimated minutes of early exhaustion on a fixed 5-hour cycle', () => {
+  const GREEN = '\x1b[38;2;166;227;161m';
+  const YELLOW = '\x1b[38;2;249;226;175m';
+  const RED_LIGHT = '\x1b[38;2;255;208;214m';
+  const RED_MID = '\x1b[38;2;248;113;113m';
+  const RED_DEEP = '\x1b[38;2;220;38;38m';
+  // Fixed 5-hour cycle 05:00 -> 10:00; at fraction f and minutesEarly m,
+  // elapsed minutes = f * (300 - m).
+  const startMs = Date.parse('2026-07-30T05:00:00Z');
+  const resetAt = '2026-07-30T10:00:00Z';
+  const atFor = (usedRatio, minutesEarly) =>
+    startMs + usedRatio * (300 - minutesEarly) * 60_000;
+  const ansi5h = (usedRatio, minutesEarly, extra = {}) => {
+    const at = atFor(usedRatio, minutesEarly);
+    return renderHud(baseCtx({
+      now: at,
+      color: true,
+      quota: {
+        fetchedAt: at,
+        windows: [{ label: '5h', usedRatio, resetAt }],
+      },
+      ...extra,
+    }))[0];
+  };
+
+  assert.ok(ansi5h(0.5, 0).includes(`${GREEN}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, -10).includes(`${GREEN}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 0.5).includes(`${YELLOW}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 9.99).includes(`${YELLOW}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 10).includes(`${RED_LIGHT}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 19.99).includes(`${RED_LIGHT}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 20).includes(`${RED_MID}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 29.99).includes(`${RED_MID}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 30).includes(`${RED_DEEP}█████\x1b[0m`));
+  assert.ok(ansi5h(0.5, 30, { theme: 'light' }).includes('\x1b[38;2;153;27;27m'));
+
+  // Absolute usage level no longer drives the bar color: 85% used can be green
+  // when time is nearly spent, and 5% used turns deep red on a fast burst.
+  const highUsedGreen = ansi5h(0.85, -12); // used 85% (>85% absolute red is not even here, but well above 60% yellow)
+  assert.ok(highUsedGreen.includes(`${GREEN}████████\x1b[0m`));
+  assert.ok(ansi5h(0.05, 200).includes(RED_DEEP)); // tiny bar fraction still grades deep red on a fast burst
+  assert.ok(!highUsedGreen.includes('(-'));
+
+  // Suffix stays countdown and pct stays integer default-foreground in normal layout.
+  const [normal] = renderHud(baseCtx({
+    now: NOW,
+    color: true,
+    quota: {
+      fetchedAt: NOW,
+      windows: [{ label: '5h', used: 65, limit: 100, resetAt: '2026-07-30T11:48:00Z' }], // 192 min elapsed -> early ~4.6m -> yellow
+    },
+  }));
+  assert.ok(normal.includes(`${YELLOW}██████\x1b[0m`));
+  assert.ok(normal.includes(' 65% ~1h48m'));
+  assert.doesNotMatch(normal, /\(\+?-?\d/);
+
+  // Compact has no bar and keeps absolute-level percentage coloring.
+  const [compact] = renderHud(baseCtx({
+    now: atFor(0.72, -20),
+    layout: 'compact',
+    color: true,
+    quota: { fetchedAt: atFor(0.72, -20), windows: [{ label: '5h', usedRatio: 0.72, resetAt }] },
+  }));
+  assert.ok(compact.includes(`5h ${YELLOW}72%\x1b[0m`));
+  assert.doesNotMatch(compact, /38;2;166;227;161m/); // no green bar color in compact
+
+  // Missing or past resetAt falls back to absolute-usage bar colors.
+  for (const resetAtValue of [null, '2026-07-30T09:00:00Z', 'not-a-date']) {
+    const [fallback] = renderHud(baseCtx({
+      color: true,
+      quota: { fetchedAt: NOW, windows: [{ label: '5h', used: 72, limit: 100, resetAt: resetAtValue }] },
+    }));
+    assert.ok(fallback.includes(`${YELLOW}███████\x1b[0m`), `${resetAtValue}: ${fallback}`);
+  }
+
+  // Stale windows dim the whole bar regardless of pace level.
+  const staleAt = atFor(0.5, 60);
+  const [stale] = renderHud(baseCtx({
+    now: staleAt,
+    color: true,
+    quota: {
+      fetchedAt: staleAt - QUOTA_STALE_MARK_MS - 1,
+      windows: [{ label: '5h', usedRatio: 0.5, resetAt }],
+    },
+  }));
+  assert.doesNotMatch(stale, /38;2;(220;38;38|248;113;113|255;208;214|166;227;161|249;226;175)m/);
+});
+
 test('compact layout keeps every quota window and drops the bars', () => {
   const [line] = renderHud(baseCtx({ layout: 'compact' }));
   const parts = line.split(' │ ');
@@ -874,17 +962,16 @@ test('light theme swaps badges to bold brighter truecolor', () => {
 });
 
 test('light theme tones the quota bar down to calmer truecolor hues', () => {
+  // NOW = 10:00, resetAt = 12:18 -> 162/300 min elapsed with 90% used: pace
+  // extrapolates run-out at 180 min (120 min early -> deep red, not absolute red).
   const hotQuota = quotaAt(
     { used: 25, limit: 100, resetAt: '2026-08-02T12:00:00Z' },
     [{ label: '5h', used: 90, limit: 100, resetAt: '2026-07-30T12:18:00Z' }],
   );
-  // Dark uses the fixed Catppuccin red and truecolor track.
   const [dark] = renderHud(baseCtx({ color: true, theme: 'dark', quota: hotQuota }));
-  assert.ok(dark.includes('\x1b[38;2;243;139;168m█████████\x1b[0m\x1b[48;2;69;71;90m \x1b[0m'));
-  // Light swaps the glaring ANSI red for the host's light error hue; the
-  // mid-level amber matches the badge amber.
+  assert.ok(dark.includes('\x1b[38;2;220;38;38m█████████\x1b[0m\x1b[48;2;69;71;90m \x1b[0m')); // #DC2626 pace deep red
   const [light] = renderHud(baseCtx({ color: true, theme: 'light', quota: hotQuota }));
-  assert.ok(light.includes('\x1b[38;2;185;28;28m█████████\x1b[0m\x1b[48;5;251m \x1b[0m')); // #B91C1C
+  assert.ok(light.includes('\x1b[38;2;153;27;27m█████████\x1b[0m\x1b[48;5;251m \x1b[0m')); // #991B1B pace deep red
   assert.ok(!light.includes('\x1b[31m'));
 });
 
