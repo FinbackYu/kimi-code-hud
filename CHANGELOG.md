@@ -8,6 +8,15 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Color `5h` quota bars by predicted early exhaustion instead of absolute usage
+  level (usage is already shown by bar length and percentage). `5h` shares the
+  `mo` linear burn-rate extrapolation and five-color palette on a fixed 5-hour
+  cycle (`resetAt − 5h`), graded in minutes of estimated early exhaustion:
+  green ≤0 min (lasts to reset), yellow <10m, light red <20m, medium red <30m,
+  deep red ≥30m (1/30, 2/30, 3/30 of cycle, matching `mo`'s 1/2/3 days on a
+  30-day month). `5h` keeps its countdown suffix and integer percentage;
+  compact percentages and `7d`/other window bars keep absolute-level coloring,
+  and missing/past `resetAt` falls back to absolute usage bar colors.
 - Compute window TPS (solo reading and per-agent contribution to fleet speed)
   as the token-weighted rate `Σ output tokens / Σ stream seconds` over the
   newest ≤5 valid `step.end` samples within 10 minutes instead of the median of
