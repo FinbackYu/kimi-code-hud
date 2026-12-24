@@ -1,6 +1,6 @@
 # HUD capabilities
 
-- Last verified: 2026-12-23
+- Last verified: 2026-12-24
 - HUD behavior baseline: `v0.9.8` (`13d69cf`)
 - Kimi Code baseline: `2.11.0` (`5ee2c92e37516b7cb4dbc3315d1e6de9959caee2`)
 - Release status (2026-12-23): 2.11.0 is the audited source/fixture baseline.
@@ -13,10 +13,13 @@
   and starting-blocked turns emit `turn.ended` (`reason: "blocked"` or
   `"failed"`) without a preceding `turn.prompt`. Managed quota fields and
   `managed:kimi-code` attribution remain unchanged. See
-  [docs/upstream-2.11.0-review.md](docs/upstream-2.11.0-review.md). No real
-  2.11.0 TUI session was captured. KI-20's real host acceptance, KI-8's
-  current-version live fullscreen matrix, a real remote environment, and a real
-  managed-account / DeepSeek smoke remain unverified.
+  [docs/upstream-2.11.0-review.md](docs/upstream-2.11.0-review.md). On
+  2026-12-24, real 2.11.0 fullscreen sessions on macOS arm64 were exercised in
+  an isolated PTY with both default and Beta `tui_dom` renderers (line-1
+  refresh, line-2 `context:` ownership, truecolor, 60/100-column idle resize
+  and `/model` dialog overlay; scope and open rows in KI-8). KI-20's real host
+  acceptance, KI-8's remaining live fullscreen matrix rows, a real remote
+  environment, and a real managed-account / DeepSeek smoke remain unverified.
 
 This is the canonical inventory of footer coverage, readable data, and
 information that the HUD can already derive but does not currently render.
