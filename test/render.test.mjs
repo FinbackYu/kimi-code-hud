@@ -406,7 +406,7 @@ test('compact layout keeps every quota window and drops the bars', () => {
   const parts = line.split(' │ ');
   assert.equal(parts[0], '[Always Ask] K3');
   assert.equal(parts[1], 'git:(main*)');
-  assert.equal(parts[2], '⚡ 47');
+  assert.equal(parts[2], '⚡ 47 · TTFT 1.3s');
   assert.equal(parts[3], 'Cache --%');
   assert.equal(parts[4], '5h 31% ~2h18m · 7d 25% ~3d2h');
   assert.equal(parts.length, 5); // no project or bar; speed placeholder + fixed Cache
@@ -704,14 +704,14 @@ test('badges for yolo/auto permission modes', () => {
   assert.ok(manual.startsWith('[Always Ask] '));
 });
 
-test('optional git and quota segments drop cleanly beside speed and Cache placeholders', () => {
+test('optional git and quota segments drop cleanly beside speed, gen and Cache placeholders', () => {
   const [line] = renderHud(baseCtx({
     payload: basePayload({ gitBranch: null }),
     quota: null,
     metrics: { tps: null, ttftMs: null },
     gitDirty: false,
   }));
-  assert.equal(line, '[Always Ask] K3 │ kimi-code-hud │ ⚡ -- t/s │ Cache --%');
+  assert.equal(line, '[Always Ask] K3 │ kimi-code-hud │ ⚡ -- t/s · gen --s │ Cache --%');
 });
 
 test('a caller-resolved branch fills a payload that has none', () => {
@@ -722,7 +722,7 @@ test('a caller-resolved branch fills a payload that has none', () => {
     gitDirty: true,
     fallbackGitBranch: 'feature/hud',
   }));
-  assert.equal(line, '[Always Ask] K3 │ kimi-code-hud git:(feature/hud*) │ ⚡ -- t/s │ Cache --%');
+  assert.equal(line, '[Always Ask] K3 │ kimi-code-hud git:(feature/hud*) │ ⚡ -- t/s · gen --s │ Cache --%');
   // The payload value stays authoritative, and the fallback is sanitized like
   // every other dynamic field.
   const [payloadWins] = renderHud(baseCtx({
@@ -732,7 +732,7 @@ test('a caller-resolved branch fills a payload that has none', () => {
     gitDirty: true,
     fallbackGitBranch: `other\x1b]0;title\x07`,
   }));
-  assert.equal(payloadWins, '[Always Ask] K3 │ kimi-code-hud git:(main*) │ ⚡ -- t/s │ Cache --%');
+  assert.equal(payloadWins, '[Always Ask] K3 │ kimi-code-hud git:(main*) │ ⚡ -- t/s · gen --s │ Cache --%');
   const [sanitized] = renderHud(baseCtx({
     payload: basePayload({ gitBranch: null }),
     quota: null,
@@ -740,7 +740,7 @@ test('a caller-resolved branch fills a payload that has none', () => {
     gitDirty: false,
     fallbackGitBranch: 'main\x9b32m',
   }));
-  assert.equal(sanitized, '[Always Ask] K3 │ kimi-code-hud git:(main) │ ⚡ -- t/s │ Cache --%');
+  assert.equal(sanitized, '[Always Ask] K3 │ kimi-code-hud git:(main) │ ⚡ -- t/s · gen --s │ Cache --%');
   const [empty] = renderHud(baseCtx({
     payload: basePayload({ gitBranch: null }),
     quota: null,
@@ -748,23 +748,60 @@ test('a caller-resolved branch fills a payload that has none', () => {
     gitDirty: false,
     fallbackGitBranch: null,
   }));
-  assert.equal(empty, '[Always Ask] K3 │ kimi-code-hud │ ⚡ -- t/s │ Cache --%');
+  assert.equal(empty, '[Always Ask] K3 │ kimi-code-hud │ ⚡ -- t/s · gen --s │ Cache --%');
 });
 
-test('TTFT remains visible while TPS is warming up', () => {
+test('speed and gen placeholders render muted together until their own readings exist', () => {
+  const [ansi] = renderHud(baseCtx({
+    layout: 'normal',
+    color: true,
+    metrics: { tps: null, ttftMs: null },
+  }));
+  assert.ok(ansi.includes('\x1b[38;2;147;153;178m⚡ -- t/s\x1b[0m · \x1b[38;2;147;153;178mgen --s\x1b[0m │ \x1b[38;2;147;153;178mCache --%\x1b[0m'));
+
+  const [compact] = renderHud(baseCtx({
+    layout: 'compact',
+    metrics: { tps: null, ttftMs: null },
+  }));
+  assert.ok(compact.includes('⚡ -- t/s · gen --s │ Cache --%'));
+
+  // With TPS present but no timer or TTFT, only the gen half shows its placeholder.
+  const [tpsOnly] = renderHud(baseCtx({
+    layout: 'normal',
+    metrics: { tps: 47, ttftMs: null },
+  }));
+  assert.ok(tpsOnly.includes('⚡ 47 t/s · gen --s │ Cache '));
+});
+
+test('TTFT stays visible beside the speed placeholder while TPS warms up', () => {
   const [normal] = renderHud(baseCtx({
     layout: 'normal',
     metrics: { tps: null, ttftMs: 1300 },
   }));
-  assert.ok(normal.includes('TTFT 1.3s'));
-  assert.ok(!normal.includes('t/s'));
+  assert.ok(normal.includes('⚡ -- t/s · TTFT 1.3s │'));
 
   const [compact] = renderHud(baseCtx({
     layout: 'compact',
     metrics: { tps: null, ttftMs: 1300 },
   }));
-  assert.ok(compact.includes('TTFT 1.3s'));
-  assert.ok(!compact.includes('⚡'));
+  assert.ok(compact.includes('⚡ -- t/s · TTFT 1.3s │'));
+});
+
+test('gen timer ticks after · while the tps half keeps its placeholder until TPS exists', () => {
+  for (const layout of ['normal', 'compact']) {
+    const [line] = renderHud(baseCtx({
+      layout,
+      metrics: { tps: null, ttftMs: null, turnStartedAt: NOW - 3000 },
+    }));
+    assert.ok(line.includes('⚡ -- t/s · gen 3s │ Cache '), `${layout}: ${line}`);
+    assert.ok(!line.includes('⚡ gen'), `${layout}: ${line}`);
+  }
+  // Once TPS arrives, the tps half switches to the figure and gen keeps ticking.
+  const [withTps] = renderHud(baseCtx({
+    layout: 'normal',
+    metrics: { tps: 47, tpsTotal: 47, tpsAgents: 1, ttftMs: 1300, turnStartedAt: NOW - 5000 },
+  }));
+  assert.ok(withTps.includes('⚡ 47 t/s · gen 5s │ Cache '));
 });
 
 test('cache hit rate appears after speed and before quota in every layout', () => {
@@ -864,7 +901,7 @@ test('stale TPS stays visible in muted gray', () => {
   assert.ok(normal.includes('\x1b[38;2;147;153;178m⚡ 47 t/s · TTFT 1.3s\x1b[0m'));
 
   const [compact] = renderHud(baseCtx({ layout: 'compact', color: true, metrics }));
-  assert.ok(compact.includes('\x1b[38;2;147;153;178m⚡ 47\x1b[0m'));
+  assert.ok(compact.includes('\x1b[38;2;147;153;178m⚡ 47 · TTFT 1.3s\x1b[0m'));
 
   // Same text without color when colors are disabled.
   const [plain] = renderHud(baseCtx({ layout: 'normal', metrics }));
@@ -881,10 +918,10 @@ test('live gen timer stays bright when the stale speed dims', () => {
   const metrics = { tps: 47, tpsStale: true, ttftMs: 1300, turnStartedAt: NOW - 3000 };
   const [normal] = renderHud(baseCtx({ layout: 'normal', color: true, metrics }));
   assert.ok(normal.includes('\x1b[38;2;147;153;178m⚡ 47 t/s\x1b[0m · gen 3s'));
-  assert.ok(!normal.includes('\x1b[38;2;147;153;178m⚡ 47 t/s · gen'));
+  assert.ok(!normal.includes('\x1b[38;2;147;153;178mgen 3s'));
 
   const [compact] = renderHud(baseCtx({ layout: 'compact', color: true, metrics }));
-  assert.ok(compact.includes('\x1b[38;2;147;153;178m⚡ 47\x1b[0m gen 3s'));
+  assert.ok(compact.includes('\x1b[38;2;147;153;178m⚡ 47\x1b[0m · gen 3s'));
 });
 
 test('width defense downgrades normal -> compact', () => {
@@ -1054,7 +1091,7 @@ test('goal badge leaves the full speed segment in place', () => {
     layout: 'compact',
     metrics: { tps: 47, ttftMs: 1300, goal, turnStartedAt: NOW - 3000 },
   }));
-  assert.ok(compact.split(' │ ').includes('⚡ 47 gen 3s'));
+  assert.ok(compact.split(' │ ').includes('⚡ 47 · gen 3s'));
   // Compaction states show as well.
   const [compacted] = renderHud(baseCtx({
     metrics: { tps: 47, ttftMs: 1300, goal, compactionMs: 12_000 },
@@ -1116,7 +1153,7 @@ test('fleet head count names the main agent when it feeds the figures', () => {
   // The gen ticker head count follows the same labeling.
   const ticking = { tps: null, ttftMs: null, turnStartedAt: NOW - 3000, activeAgents: 106, mainActive: true };
   const [line] = renderHud(baseCtx({ layout: 'normal', metrics: ticking }));
-  assert.ok(line.includes('⚡ gen 3s (main+105 agents)'));
+  assert.ok(line.includes('⚡ -- t/s · gen 3s (main+105 agents)'));
 });
 
 test('fleet speed head count matches the agents feeding the total', () => {
@@ -1138,7 +1175,7 @@ test('live gen ticker replaces TTFT while the turn runs', () => {
   assert.ok(normal.includes('⚡ 47 t/s · gen 3s'));
   assert.ok(!normal.includes('TTFT'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
-  assert.ok(compact.includes('⚡ 47 gen 3s'));
+  assert.ok(compact.includes('⚡ 47 · gen 3s'));
   // Past the one-minute mark the seconds keep ticking, so the timer never
   // looks static: exactly 60s renders "1m0s", and minutes carry the remainder.
   const [minute] = renderHud(baseCtx({
@@ -1158,32 +1195,33 @@ test('gen ticker carries the head count for fleets without speed samples', () =>
     layout: 'normal',
     metrics: { tps: null, ttftMs: null, turnStartedAt: NOW - 3000, activeAgents: 106 },
   }));
-  assert.ok(line.includes('⚡ gen 3s (106 agents)'));
+  assert.ok(line.includes('⚡ -- t/s · gen 3s (106 agents)'));
   const [solo] = renderHud(baseCtx({
     layout: 'normal',
     metrics: { tps: null, ttftMs: null, turnStartedAt: NOW - 3000, activeAgents: 1 },
   }));
-  assert.ok(solo.includes('⚡ gen 3s'));
+  assert.ok(solo.includes('⚡ -- t/s · gen 3s │'));
   assert.ok(!solo.includes('agents'));
 });
 
-test('settled gen total holds the slot until the next live timer', () => {
+test('settled gen total holds the gen tail until the next live timer', () => {
   // After the cascade settles, the total span since the user's prompt stays
-  // on display (the tower-run answer to "how long did that take"). Without
-  // a settle instant (legacy shape, or past the grace) it renders dimmed.
+  // on display (the tower-run answer to "how long did that take") in the
+  // normal color.
   const metrics = { tps: 47, ttftMs: 1300, genSettledMs: 83 * 60_000 };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics }));
   assert.ok(normal.includes('⚡ 47 t/s · gen 1h23m'));
   assert.ok(!normal.includes('TTFT'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
-  assert.ok(compact.includes('⚡ 47 gen 1h23m'));
+  assert.ok(compact.includes('⚡ 47 · gen 1h23m'));
 
-  // Without a speed reading the settled total stands alone, still dimmed.
+  // Without a speed reading the settled total sits in the gen slot while the
+  // speed slot keeps its placeholder.
   const [solo] = renderHud(baseCtx({
     layout: 'normal',
     metrics: { tps: null, ttftMs: 1300, genSettledMs: 5000 },
   }));
-  assert.ok(solo.includes('⚡ gen 5s'));
+  assert.ok(solo.includes('⚡ -- t/s · gen 5s │'));
   assert.ok(!solo.includes('TTFT'));
 
   // The frozen value never competes with a live timer or a fresh compaction.
@@ -1191,13 +1229,13 @@ test('settled gen total holds the slot until the next live timer', () => {
     layout: 'normal',
     metrics: { tps: 47, ttftMs: 1300, turnStartedAt: NOW - 3000, genSettledMs: 83 * 60_000 },
   }));
-  assert.ok(live.includes('gen 3s'));
+  assert.ok(live.includes('⚡ 47 t/s · gen 3s'));
   assert.ok(!live.includes('1h23m'));
   const [compacted] = renderHud(baseCtx({
     layout: 'normal',
     metrics: { tps: 47, ttftMs: 1300, compactionMs: 30_000, genSettledMs: 83 * 60_000 },
   }));
-  assert.ok(compacted.includes('compacted 30s'));
+  assert.ok(compacted.includes('⚡ 47 t/s · compacted 30s'));
   assert.ok(!compacted.includes('1h23m'));
 });
 
@@ -1221,15 +1259,15 @@ test('settled gen figures stay bright long after the settle instant', () => {
     layout: 'compact', color: true,
     metrics: { tps: 47, tpsStale: false, cache, genSettledMs: 5000, genSettledAt: NOW - 3_600_000 },
   }));
-  assert.ok(compact.includes('⚡ 47 gen 5s'));
+  assert.ok(compact.includes('⚡ 47 · gen 5s'));
   assert.ok(!compact.includes('\x1b[38;2;147;153;178m'));
 
+  // The speed placeholder dims on its own; the settled gen figure beside it stays bright.
   const [solo] = renderHud(baseCtx({
     layout: 'normal', color: true,
     metrics: { tps: null, ttftMs: 1300, cache, genSettledMs: 5000, genSettledAt: NOW - 3_600_000 },
   }));
-  assert.ok(solo.includes('⚡ gen 5s'));
-  assert.ok(!solo.includes('\x1b[38;2;147;153;178m'));
+  assert.ok(solo.includes('\x1b[38;2;147;153;178m⚡ -- t/s\x1b[0m · gen 5s │'));
 });
 
 test('finished compaction duration stays bright long after it closed', () => {
@@ -1245,18 +1283,17 @@ test('finished compaction duration stays bright long after it closed', () => {
     layout: 'normal', color: true,
     metrics: { tps: null, ttftMs: null, cache, compactionMs: 30_000, compactedAt: NOW - 3_600_000 },
   }));
-  assert.ok(solo.includes('compacted 30s'));
-  assert.ok(!solo.includes('\x1b[38;2;147;153;178m'));
+  assert.ok(solo.includes('\x1b[0m · compacted 30s'));
 });
 
-test('fleet gen ticker appends to the fleet speed format', () => {
+test('fleet gen ticker appends after · to the fleet speed format', () => {
   const metrics = {
     tps: 25, tpsTotal: 305, tpsAgents: 12, activeAgents: 12, ttftMs: 1300, turnStartedAt: NOW - 3000,
   };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics }));
   assert.ok(normal.includes('⚡ 305 t/s (12 agents @25) · gen 3s'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
-  assert.ok(compact.includes('⚡ 305 (12@25) gen 3s'));
+  assert.ok(compact.includes('⚡ 305 (12@25) · gen 3s'));
 });
 
 test('swarm with a single live subagent keeps the fleet style', () => {
@@ -1268,9 +1305,8 @@ test('swarm with a single live subagent keeps the fleet style', () => {
     swarmMode: true, mainActive: false, mainSpeed: false,
   };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics }));
-  assert.ok(normal.includes('⚡ 45 t/s (1 agent @45)'));
+  assert.ok(normal.includes('⚡ 45 t/s (1 agent @45) · gen --s'));
   assert.ok(!normal.includes('TTFT'));
-  assert.ok(!normal.includes(' gen '));
 });
 
 test('swarm over: only main active falls back to the single-agent style', () => {
@@ -1315,7 +1351,7 @@ test('gen ticker keeps the head count for a swarm down to one subagent', () => {
       activeAgents: 1, swarmMode: true, mainActive: false,
     },
   }));
-  assert.ok(lone.includes('⚡ gen 3s (1 agent)'));
+  assert.ok(lone.includes('⚡ -- t/s · gen 3s (1 agent)'));
   // Two live subagents still label the fleet.
   const [pair] = renderHud(baseCtx({
     layout: 'normal',
@@ -1324,7 +1360,7 @@ test('gen ticker keeps the head count for a swarm down to one subagent', () => {
       activeAgents: 2, swarmMode: true, mainActive: false,
     },
   }));
-  assert.ok(pair.includes('⚡ gen 3s (2 agents)'));
+  assert.ok(pair.includes('⚡ -- t/s · gen 3s (2 agents)'));
   // Main-only after the swarm: the ticker goes solo again.
   const [mainOnly] = renderHud(baseCtx({
     layout: 'normal',
@@ -1333,7 +1369,7 @@ test('gen ticker keeps the head count for a swarm down to one subagent', () => {
       activeAgents: 1, swarmMode: true, mainActive: true,
     },
   }));
-  assert.ok(mainOnly.includes('⚡ gen 3s'));
+  assert.ok(mainOnly.includes('⚡ -- t/s · gen 3s │'));
   assert.ok(!mainOnly.includes('agents'));
 });
 
@@ -1348,26 +1384,29 @@ test('compact layout keeps the fleet head count for a lone swarm subagent', () =
   assert.ok(line.includes('⚡ 45 (1@45)'));
 });
 
-test('live compaction takes the TTFT slot like the gen timer', () => {
+test('live compaction takes the tail after · and hides TTFT', () => {
   const metrics = { tps: 47, ttftMs: 1300, compactingSince: NOW - 14_000 };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics }));
   assert.ok(normal.includes('⚡ 47 t/s · compacting 14s'));
   assert.ok(!normal.includes('TTFT'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
-  assert.ok(compact.includes('⚡ 47 compacting 14s'));
+  assert.ok(compact.includes('⚡ 47 · compacting 14s'));
 });
 
-test('finished compaction holds the TTFT slot bright, drops in compact tier', () => {
+test('finished compaction holds the tail bright in every layout', () => {
   const metrics = { tps: 47, ttftMs: 1300, compactionMs: 30_000, cache: { hitRate: 0.9 } };
   const [normal] = renderHud(baseCtx({ layout: 'normal', metrics, color: true }));
   assert.ok(normal.includes('⚡ 47 t/s · compacted 30s'));
   assert.ok(!normal.includes('\x1b[38;2;147;153;178m'));
   assert.ok(!normal.includes('TTFT'));
   const [compact] = renderHud(baseCtx({ layout: 'compact', metrics }));
-  assert.ok(!compact.includes('compacted'));
+  assert.ok(compact.includes('⚡ 47 · compacted 30s'));
+  // Without TPS the speed placeholder still holds beside compacted.
+  const [noTps] = renderHud(baseCtx({ layout: 'compact', metrics: { ...metrics, tps: null } }));
+  assert.ok(noTps.includes('⚡ -- t/s · compacted 30s'));
 });
 
-test('gen timer takes the slot back from a finished compaction', () => {
+test('gen timer takes the tail back from a finished compaction', () => {
   const metrics = {
     tps: 47, ttftMs: 1300,
     turnStartedAt: NOW - 60_000, compactionMs: 30_000,

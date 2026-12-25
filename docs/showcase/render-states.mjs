@@ -123,7 +123,7 @@ const STATES = [
     id: 'goal-active',
     group: '权限与模式徽标',
     label: '[goal] 目标进行中',
-    note: 'goal 一词蓝色；轮次预算 3/10 turns（已用/上限）；回合进行中速度槽显示 gen 计时（分钟格式）',
+    note: 'goal 一词蓝色；轮次预算 3/10 turns（已用/上限）；回合进行中速度槽 `·` 后显示 gen 计时（分钟格式）',
     ctx: ctx({
       metrics: {
         goal: { status: 'active', turnsUsed: 3, turnBudget: 10 },
@@ -158,22 +158,22 @@ const STATES = [
   {
     id: 'slot-placeholder',
     group: '速度槽位',
-    label: '会话未开始 · 占位显示',
-    note: '无数据时速度槽显示暗灰 ⚡ -- t/s 占位（不锁槽宽），Cache 恒 9 字符暗灰 Cache --% 占位',
+    label: '会话未开始 · 双占位显示',
+    note: '无数据时速度槽内显示暗灰 ⚡ -- t/s · gen --s（不锁槽宽），Cache 恒 9 字符暗灰 Cache --% 占位',
     ctx: ctx({ metrics: null }),
   },
   {
     id: 'gen',
     group: '速度槽位',
     label: '生成中 · gen 45s',
-    note: '回合进行时的实时计时；本行顺路展示脏工作区标记 git:(main*)',
+    note: '回合进行时的实时计时（tps · gen 同槽）；本行顺路展示脏工作区标记 git:(main*)',
     ctx: ctx({ metrics: { turnStartedAt: NOW - 45_000 }, gitDirty: true }),
   },
   {
     id: 'gen-cold',
     group: '速度槽位',
     label: '回合刚启动 · 尚无 tps',
-    note: '没有 token 统计时速度槽只剩 ⚡ gen 计时；模型无 thinking 等级时只显示模型名',
+    note: '尚未有 tps 时前半保持暗灰 ⚡ -- t/s 占位，`·` 后照常走 gen 计时；模型无 thinking 等级时只显示模型名',
     ctx: ctx({ metrics: { tps: undefined, ttftMs: undefined, thinkingLevel: undefined, turnStartedAt: NOW - 8_000 } }),
   },
   {
@@ -187,14 +187,14 @@ const STATES = [
     id: 'compacting',
     group: '速度槽位',
     label: '压缩中 · compacting 12s',
-    note: '手动 /compact 占用 TTFT 槽位，实时计时（v0.5.0）',
+    note: '手动 /compact 占用速度槽 `·` 后计时位，实时计时（v0.5.0）',
     ctx: ctx({ metrics: { ttftMs: undefined, compactingSince: NOW - 12_000 } }),
   },
   {
     id: 'compacted',
     group: '速度槽位',
     label: '压缩完成 · compacted 8s',
-    note: '暗灰驻留，直到下一条 prompt 被 gen 取代（v0.5.0）',
+    note: '正常亮度驻留在 `·` 后，直到下一条 prompt 的 gen 计时取代',
     ctx: ctx({ metrics: { ttftMs: undefined, compactionMs: 8_000 } }),
   },
 

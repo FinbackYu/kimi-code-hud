@@ -6,6 +6,18 @@ The project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Give gen time its own placeholder inside the speed slot and keep the TPS
+  placeholder until TPS exists: the slot now renders `<tps> · <gen>` (same
+  ` · ` join in normal and compact, natural text width). Before TPS exists the
+  tps half stays `⚡ -- t/s` (muted) instead of being replaced by `⚡ gen ...` or
+  compaction timers; after `·` the slot shows `gen` / `compacting` /
+  `compacted` / settled `gen`, then `TTFT` when no timer applies, and a muted
+  `gen --s` placeholder when neither timer nor TTFT is available. Compact now
+  uses the same ` · ` tail precedence (including `compacted` and `TTFT`) instead
+  of dropping them from the speed text.
+
 ## [0.9.9] - 2026-12-24
 
 ### Changed

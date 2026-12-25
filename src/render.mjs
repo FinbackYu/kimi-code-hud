@@ -350,10 +350,43 @@ function taskSegment({ metrics, color, C }) {
   return colorize(color, C.primary, badges.join(' '));
 }
 
-function speedSegment({ layout, metrics, color, now, C }) {
+/**
+ * Timer precedence after ` · ` in the speed slot: live `gen` > live
+ * `compacting` > finished `compacted` > settled `gen` total.
+ */
+function timerState(metrics, now) {
   const turnStart = metrics && typeof metrics.turnStartedAt === 'number'
     ? metrics.turnStartedAt
     : null;
+  const generatedFor =
+    turnStart !== null ? formatElapsed(now - turnStart) : null;
+  const compacting =
+    !generatedFor && metrics && typeof metrics.compactingSince === 'number'
+      ? formatElapsed(now - metrics.compactingSince)
+      : null;
+  const compacted =
+    !generatedFor && !compacting && metrics && typeof metrics.compactionMs === 'number'
+      ? formatElapsed(metrics.compactionMs)
+      : null;
+  const genSettled =
+    !generatedFor && !compacting && metrics && typeof metrics.genSettledMs === 'number'
+      ? formatElapsed(metrics.genSettledMs)
+      : null;
+  return { generatedFor, compacting, compacted, genSettled };
+}
+
+/**
+ * Always-rendered speed slot (`<tps> · <gen>` in every layout, unpadded
+ * natural text width). Both halves keep their own placeholder and never
+ * replace each other: the tps half shows a muted `⚡ -- t/s` until a TPS
+ * reading exists (live timers no longer displace it), and the `·` half shows
+ * `gen` / `compacting` / `compacted` / settled `gen` (normal color, never dim
+ * from idling), then `TTFT` when no timer applies, and a muted `gen --s`
+ * placeholder when neither timer nor TTFT is available. Idle last window TPS
+ * stays in the normal color; only provisional readings (`tpsStale`) dim.
+ */
+function speedSegment({ layout, metrics, color, now, C }) {
+  const hasTps = Boolean(metrics) && typeof metrics.tps === 'number';
   // Live subagents: every active agent except main. An orchestration run that
   // has wound down to its last worker is still a fleet, so fleet style holds
   // while at least one subagent lives; once only main remains it falls back
@@ -367,68 +400,48 @@ function speedSegment({ layout, metrics, color, now, C }) {
   // total/average: an agent still waiting on its first step counts as active
   // (gen ticker) but has no speed reading yet (tpsAgents).
   const multi =
-    metrics &&
+    hasTps &&
     typeof metrics.tpsAgents === 'number' &&
     (metrics.tpsAgents > 1 || (orchestrated && liveSubagents >= 1 && metrics.tpsAgents >= 1));
-  const generatedFor =
-    turnStart !== null ? formatElapsed(now - turnStart) : null;
-  const compacting =
-    !generatedFor && metrics && typeof metrics.compactingSince === 'number'
-      ? formatElapsed(now - metrics.compactingSince)
-      : null;
-  const compacted =
-    !generatedFor && !compacting && metrics && typeof metrics.compactionMs === 'number'
-      ? formatElapsed(metrics.compactionMs)
-      : null;
-  // Frozen total of the last settled cascade (user prompt → everything wound
-  // down), held in the normal color until the next live timer or a fresher
-  // compaction result takes the slot.
-  const genSettled =
-    !generatedFor && !compacting && metrics && typeof metrics.genSettledMs === 'number'
-      ? formatElapsed(metrics.genSettledMs)
-      : null;
-  if (metrics && typeof metrics.tps === 'number') {
+  let headText;
+  if (hasTps) {
     const average = Math.round(metrics.tps);
-    const paint = (text) => (
-      metrics.tpsStale === true ? colorize(color, C.muted, text) : text
-    );
     if (layout === 'compact') {
       const count = multi && metrics.mainSpeed === true
         ? `main+${metrics.tpsAgents - 1}`
         : metrics.tpsAgents;
-      const head = multi
+      headText = multi
         ? `⚡ ${Math.round(metrics.tpsTotal)} (${count}@${average})`
         : `⚡ ${average}`;
-      const live = generatedFor
-        ? `gen ${generatedFor}`
-        : compacting
-          ? `compacting ${compacting}`
-          : genSettled
-            ? `gen ${genSettled}`
-            : null;
-      return live ? `${paint(head)} ${live}` : paint(head);
+    } else {
+      headText = multi
+        ? `⚡ ${Math.round(metrics.tpsTotal)} t/s (${fleetLabel(metrics.tpsAgents, metrics.mainSpeed)} @${average})`
+        : `⚡ ${average} t/s`;
     }
-    const base = multi
-      ? `⚡ ${Math.round(metrics.tpsTotal)} t/s (${fleetLabel(metrics.tpsAgents, metrics.mainSpeed)} @${average})`
-      : `⚡ ${average} t/s`;
-    if (generatedFor) return `${paint(base)} · gen ${generatedFor}`;
-    if (compacting) return `${paint(base)} · compacting ${compacting}`;
-    if (compacted) return `${paint(base)} · compacted ${compacted}`;
-    if (genSettled) return `${paint(base)} · gen ${genSettled}`;
-    const ttft = formatTtft(metrics.ttftMs);
-    return paint(`${base}${ttft ? ` · TTFT ${ttft}` : ''}`);
+  } else {
+    headText = '⚡ -- t/s';
   }
-  if (metrics && turnStart !== null) {
-    const agents = metrics.activeAgents > 1 || (orchestrated && liveSubagents >= 1)
+  const paintTps = (text) => (
+    !hasTps || metrics.tpsStale === true ? colorize(color, C.muted, text) : text
+  );
+  const { generatedFor, compacting, compacted, genSettled } = timerState(metrics, now);
+  if (generatedFor) {
+    const agents = !hasTps &&
+      (metrics.activeAgents > 1 || (orchestrated && liveSubagents >= 1))
       ? ` (${fleetLabel(metrics.activeAgents, metrics.mainActive)})`
       : '';
-    return `⚡ gen ${generatedFor}${agents}`;
+    return `${paintTps(headText)} · gen ${generatedFor}${agents}`;
   }
-  if (metrics && compacting) return `compacting ${compacting}`;
-  if (metrics && compacted && layout !== 'compact') return `compacted ${compacted}`;
-  if (metrics && genSettled) return `⚡ gen ${genSettled}`;
+  if (compacting) return `${paintTps(headText)} · compacting ${compacting}`;
+  if (compacted) return `${paintTps(headText)} · compacted ${compacted}`;
+  if (genSettled) return `${paintTps(headText)} · gen ${genSettled}`;
   const ttft = metrics ? formatTtft(metrics.ttftMs) : null;
-  return ttft ? `TTFT ${ttft}` : colorize(color, C.muted, '⚡ -- t/s');
+  if (ttft) {
+    return hasTps
+      ? paintTps(`${headText} · TTFT ${ttft}`)
+      : `${paintTps(headText)} · TTFT ${ttft}`;
+  }
+  return `${paintTps(headText)} · ${colorize(color, C.muted, 'gen --s')}`;
 }
 
 /**
