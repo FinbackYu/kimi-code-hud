@@ -126,7 +126,7 @@ HUD 自有设置保存在 `~/.kimi-code-hud/config.json`（JSON；容忍未知�
 每段的精确口径（样本接纳规则、wire 推导路径、失败关闭边界、持久化文件）见 [CAPABILITIES.md](CAPABILITIES.md)。要点：
 
 - 速度样本只接纳流式 ≥250ms、≤1000 t/s 的 `step.end`，取最近 10 分钟内最多 5 个样本的 **token 加权速率**（`Σ输出 token ÷ Σ流式秒数`，长回复按贡献占比自然占更大权重，新样本按比例平滑拉动数值而非中位数式阶梯跳变）；相邻有效样本间隔超过 2 分钟重置窗口，预热（样本不足 3 个）以暗灰显示临时读数，模型切换重新预热；任务结束后保留的最后一次加权速率与 `gen` / `compacted` 结算时长保持正常亮度，不再随空闲变灰；
-- 速度槽与 Cache 槽常驻不省略：无数据时分别显示暗灰 `⚡ -- t/s` 和 `Cache --%` 占位，不会凭空多出一段。Cache 还严格恒宽 9 个字符（一位数补前导空格，如 `Cache  5%` / `Cache 90%`），它本身的位置一旦落位就绝不推动右侧配额；速度槽文本长度随读数自然变化（不补齐空格），不额外占宽；
+- 速度槽与 Cache 槽常驻不省略：速度槽内 tps 与 gen 计时用 ` · ` 连接、各自占位互不顶替——前半无 tps 时始终显示暗灰 `⚡ -- t/s` 占位（不再被 `gen` / `compacting` 计时顶掉），后半按 `gen` / `compacting` / `compacted` / 结算 `gen` → `TTFT` 顺序显示，连 TTFT 也没有时显示暗灰 `gen --s` 占位（例如刚开会话显示暗灰 `⚡ -- t/s · gen --s`）。Cache 槽无数据时显示暗灰 `Cache --%` 占位，并严格恒宽 9 个字符（一位数补前导空格，如 `Cache  5%` / `Cache 90%`），自身位数变化绝不推动右侧配额；速度槽文本长度随读数自然变化（不补齐空格）；
 - 模型/thinking 优先取 wire（`profile.bind`、会话内切换的 `config.update` 与每次请求的 `llm.request`），只有 wire 记录会让 effort 以默认色显示；wire 未到达的懒启动阶段解析全局 `config.toml`，config 来源（含显式 `[thinking].effort` 键）一律灰显——config 描述全局默认值，不是当前会话启动时的权威运行态；解析结果按会话快照 `~/.kimi-code-hud/sessions/thinking-<sessionId>.json` 固定并记录 config 依据，依据变化即重解析，wire 确认过的会话不受其他会话 `/effort` 改写全局配置的影响。2.10.1 起托管模型会把 effort 随模型默认值保存，旧的“顶档不落盘”机制已移除，但懒启动信息缺口仍在（[KI-5](KNOWN_ISSUES.md#ki-5-lazy-start-effort-follows-configtoml-before-the-first-wire-row)）；
 - gen 计时以用户 prompt 为锚；2.6.0+ 的 `turn.prompt.trigger = "notify" / "continue"` 不会在回放 origin 看似 user 时重置该锚点，旧记录仍按 `origin.kind` 判定；
 - goal / swarm / tower 状态从主 agent wire 的 `goal.*` / `swarm_mode.*` / `tower_mode.*` 事件折叠；与宿主 2.3.2+ 的回放语义一致，旧会话里 `trigger: "tool"` 的 `swarm_mode.enter` 不再点亮 `[swarm]`；后台任务徽章从 `task.started` / `task.terminated` 与 `tasks/<taskId>.json` 旁车双源合并（取较新记录），只计 `running`（被标 `lost` 后仍有新写入的续跑子代理除外，上游 issue MoonshotAI/kimi-code#3350）；
@@ -191,7 +191,7 @@ provider 余额 / 用量窗口按**该 provider 的 `base_url` 官方 host** 选
 
 **状态栏没变化？** 确认 `/reload-tui` 或重启过；确认 `echo '{}' | node ~/.kimi-code/plugins/managed/kimi-code-hud/bin/kimi-hud.mjs` 有输出。
 
-**速度槽什么时候显示 `⚡ -- t/s`？** 当会话连一个有效 `step.end` 样本都还没有、且没有实时/结算计时或 TTFT 可显示时，速度槽不再省略，而是显示暗灰 `⚡ -- t/s` 占位，因此这一段从会话一开始就在，不会等出数后才整段插入（槽内文本长度随实际读数自然变化，不补齐空格）。首个 prompt 后先显示 `⚡ gen ...` 计时，首个 `step.end` 后进入 TPS/TTFT；预热期（不足 3 个样本）与刚切换模型的新窗口以暗灰显示临时读数，攒够 3 个有效样本后转为正常亮度；任务落定后保留的最后一次窗口加权速率以及 `gen`/`compacted` 结算时长一直保持正常亮度驻留，不随空闲变灰。
+**速度槽什么时候显示 `⚡ -- t/s` 和 `gen --s`？** 速度槽拆成 ` · ` 前后两半各自判断：前半只要还没有有效 TPS 读数就一直显示暗灰 `⚡ -- t/s` 占位，不再被首个 prompt 后的 `gen` 计时或压缩计时顶替；后半显示 `gen`（实时/结算）/ `compacting` / `compacted` 计时，无计时但有 TTFT 时显示 `TTFT`，两者都没有时显示暗灰 `gen --s` 占位。因此刚开会话是暗灰 `⚡ -- t/s · gen --s │ Cache --%`，首个 prompt 后尚未出 TPS 时是 `⚡ -- t/s · gen 3s │ Cache --%`，出 TPS 后变为 `⚡ 47 t/s · gen 5s`（槽内文本长度随读数自然变化，不补齐空格）。预热期（不足 3 个样本）与刚切换模型的新窗口以暗灰显示临时 TPS 读数，攒够 3 个有效样本后转为正常亮度；任务落定后保留的最后一次窗口加权速率以及 `gen`/`compacted` 结算时长一直保持正常亮度驻留，不随空闲变灰。
 
 **Cache 显示与颜色规则？** `Cache` 槽固定占 9 个字符并常驻在速度槽之后、配额段之前，不会插入、消失或改变宽度：还没有有效 `step.end` 样本时显示暗灰 `Cache --%` 占位；有数据后显示 token 加权命中率 `Cache N%`（按最近 5 次主 agent 模型 `step.end` 的输入 token 加权，首个有效用量即可显示，无需攒满 5 次；一位数补前导空格如 `Cache  5%`，两位数如 `Cache 90%`，最高封顶 `99%`）。颜色只有两档，以最近一个样本的时间为准：未满 30 分钟用正常亮色，满 30 分钟起整段变暗灰。发送新 prompt 本身不会点亮它，等下一个 `step.end` 完成后即恢复亮色、重新计时并更新比例。升级后旧状态会从 wire 尾巴（最多 1 MiB）一次性重建近期窗口。
 
